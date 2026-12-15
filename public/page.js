@@ -63,22 +63,30 @@ async function renderSolar(inst){
   var manualSpd=parseFloat(sp.manual_speed||50);
   var hasInverter=(inst.mappings||[]).some(function(m){return m.input_key==='pump_speed'&&m.io_id;});
   var history=(hRes&&hRes.history)||{};
+  var statusLabel = isPaused ? 'Paused' : (pumpOn ? 'Running' : 'Idle');
+  var statusColor = isPaused ? '#f59e0b' : (pumpOn ? '#22d97a' : 'var(--muted2)');
   var h='';
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">';
-  h+='<div style="background:rgba(255,154,58,.1);border:1px solid rgba(255,154,58,.2);border-radius:10px;padding:12px;text-align:center"><div style="font-size:10px;font-weight:800;color:#ff9a3a;text-transform:uppercase">Solar</div><div style="font-size:28px;font-weight:900;margin-top:4px">'+(tempS!==null?tempS+'\u00b0':'\u2014')+'</div></div>';
-  h+='<div style="background:rgba(29,140,255,.1);border:1px solid rgba(29,140,255,.2);border-radius:10px;padding:12px;text-align:center"><div style="font-size:10px;font-weight:800;color:#1d8cff;text-transform:uppercase">Boiler</div><div style="font-size:28px;font-weight:900;margin-top:4px">'+(tempB!==null?tempB+'\u00b0':'\u2014')+'</div></div>';
-  h+='<div style="background:rgba(34,217,122,.08);border:1px solid rgba(34,217,122,.2);border-radius:10px;padding:12px;text-align:center"><div style="font-size:10px;font-weight:800;color:var(--good);text-transform:uppercase">\u0394T</div><div style="font-size:28px;font-weight:900;margin-top:4px">'+(diff!==null?(diff>=0?'+':'')+diff+'\u00b0':'\u2014')+'</div></div>';
-  h+='</div>';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)"><span style="font-weight:700">\ud83d\udca7 Pump</span>';
-  h+='<span style="font-weight:800;font-size:14px;color:'+(pumpOn?'var(--good)':'var(--bad)')+'">'+( pumpOn?'\u25cf ON':'\u25cb OFF')+(pumpSpd!=null?' \u00b7 '+Math.round(pumpSpd)+'%':'')+'</span></div>';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)"><span style="font-weight:700">🔥 Heater</span>';
-  h+=hasHeater?'<span style="font-weight:800;font-size:14px;color:'+(heaterOn?'#ff6b35':'var(--muted2)')+'">'+( heaterOn?'● ON':'○ OFF')+'</span>':'<span style="font-size:12px;color:var(--muted2)">not in use</span>';
-  h+='</div>';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)"><span style="font-weight:700">🛡️ Backup</span>';
-  h+=hasBackup?'<span style="font-weight:800;font-size:14px;color:'+(backupOn?'#a855f7':'var(--muted2)')+'">'+( backupOn?'● ON':'○ OFF')+'</span>':'<span style="font-size:12px;color:var(--muted2)">not in use</span>';
-  h+='</div>';
+  h+=W.cardHeader('Solar System', statusLabel, statusColor,
+    'profile '+profile+' • Pump '+(pumpOn?'ON':'OFF')+(pumpSpd!=null?' '+Math.round(pumpSpd)+'%':''));
+  var chips=[];
+  chips.push({ label: (tempS!==null?tempS+'\u00b0':'—')+' SOLAR', color:'#ff9a3a', borderColor:'rgba(255,154,58,.28)' });
+  chips.push({ label: (tempB!==null?tempB+'\u00b0':'—')+' BOILER', color:'#1d8cff', borderColor:'rgba(29,140,255,.28)' });
+  if(diff!==null) chips.push({ label:'dT '+(diff>=0?'+':'')+diff+'\u00b0', color: diff>0?'#22d97a':'var(--muted)', borderColor: diff>0?'rgba(34,217,122,.25)':'var(--line)' });
+  chips.push({ label: pumpOn?'PUMP ON':'PUMP OFF', color: pumpOn?'#22d97a':'var(--muted)', borderColor: pumpOn?'rgba(34,217,122,.35)':'var(--line)' });
+  if(pumpSpd!=null) chips.push({ label: Math.round(pumpSpd)+'%', color:'#f5c842', borderColor:'rgba(245,200,66,.25)' });
+  if(hasHeater) chips.push({ label: heaterOn?'HEATER ON':'HEATER OFF', color: heaterOn?'#ff6b35':'var(--muted)', borderColor: heaterOn?'rgba(255,107,53,.28)':'var(--line)' });
+  if(hasBackup) chips.push({ label: backupOn?'BACKUP ON':'BACKUP OFF', color: backupOn?'#a855f7':'var(--muted)', borderColor: backupOn?'rgba(168,85,247,.28)':'var(--line)' });
+  if(manualOn) chips.push({ label:'MANUAL', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  if(forceOn) chips.push({ label:'FORCE ON', color:'#22c55e', borderColor:'rgba(34,197,94,.35)' });
+  if(testMode) chips.push({ label:'TEST MODE', color:'#ffd978', borderColor:'rgba(255,201,71,.35)' });
+  if(isPaused) chips.push({ label:'PAUSED', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  h+=W.chipRow(chips);
+  h+=W.statGrid([
+    { label:'Solar', value: tempS!==null?tempS+'\u00b0':'—' },
+    { label:'Boiler', value: tempB!==null?tempB+'\u00b0':'—' },
+    { label:'dT', value: diff!==null?((diff>=0?'+':'')+diff+'\u00b0'):'—' },
+  ]);
   if(history.temp_solar)h+='<div style="margin:8px 0 4px;opacity:.7">'+sparklineSVG(history.temp_solar,'#ff9a3a')+'</div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="pill" style="font-size:10px">profile: '+profile+'</span>'+(testMode?'<span class="pill" style="font-size:10px;border-color:rgba(255,201,71,.35);color:#ffd978">TEST MODE</span>':'')+'</div>';
   if(hasInverter){
     h+='<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="font-size:12px;font-weight:700">Manual Override</span>';
     h+='<button onclick="toggleSolarManual('+inst.id+','+manualOn+')" style="padding:4px 14px;border-radius:999px;border:1px solid '+(manualOn?'rgba(245,158,11,.5)':'var(--line2)')+';background:'+(manualOn?'rgba(245,158,11,.15)':'rgba(255,255,255,.05)')+';color:'+(manualOn?'#f59e0b':'var(--muted2)')+';font-size:11px;font-weight:800;cursor:pointer">'+(manualOn?'\u25cf MANUAL':'\u25cb AUTO')+'</button></div>';
@@ -300,21 +308,26 @@ async function renderIrrigation(inst){
   var lockout=live.lockout_reason||'';
   function on(v){ return v==='ON' || v===1 || v==='1' || v===true || v==='true'; }
   var h='';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px">';
-  h+='<div><div style="font-size:26px;font-weight:900;color:'+(running?'#22d97a':(status==='blocked'?'#f59e0b':'var(--muted2)'))+'">'+String(status).toUpperCase()+'</div><div style="font-size:12px;color:var(--muted2)">'+(lockout?lockout:(running?(currentZone?zoneNames[currentZone-1]:'Cycle active'):'Ready'))+'</div></div>';
-  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">';
-  h+='<div style="background:rgba(34,217,122,.08);border:1px solid rgba(34,217,122,.2);border-radius:10px;padding:10px 12px;text-align:center;min-width:72px"><div style="font-size:10px;font-weight:800;color:var(--good);text-transform:uppercase">Zone</div><div style="font-size:22px;font-weight:900;margin-top:4px">'+(currentZone?('Z'+currentZone):'—')+'</div></div>';
-  h+='<div style="background:rgba(29,140,255,.08);border:1px solid rgba(29,140,255,.2);border-radius:10px;padding:10px 12px;text-align:center;min-width:84px"><div style="font-size:10px;font-weight:800;color:#1d8cff;text-transform:uppercase">Time Left</div><div style="font-size:18px;font-weight:900;margin-top:6px">'+remTxt+'</div></div>';
-  h+='</div></div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">';
-  if(String(settings.test_mode||'0')==='1') h+='<span class="pill" style="font-size:10px;border-color:rgba(255,201,71,.35);color:#ffd978">TEST MODE</span>';
-  h+='<span class="pill" style="font-size:10px">Zones '+configured.length+'</span>';
-  h+='<span class="pill" style="font-size:10px;border-color:'+(on(vals.master_valve)?'rgba(34,217,122,.22)':'var(--line2)')+';color:'+(on(vals.master_valve)?'#22d97a':'var(--muted2)')+'">Master '+(on(vals.master_valve)?'ON':'OFF')+'</span>';
-  if(vals.flow_sensor!=null) h+='<span class="pill" style="font-size:10px">Flow '+vals.flow_sensor+'</span>';
-  if(vals.soil_moisture!=null) h+='<span class="pill" style="font-size:10px">Soil '+vals.soil_moisture+'%</span>';
-  if(vals.rain_sensor!=null) h+='<span class="pill" style="font-size:10px">'+(on(vals.rain_sensor)?'RAIN':'DRY')+'</span>';
-  if(vals.temp_outdoor!=null) h+='<span class="pill" style="font-size:10px">'+vals.temp_outdoor+'°</span>';
-  h+='</div>';
+  var statusColor = running ? '#22d97a' : (status==='blocked' ? '#f59e0b' : 'var(--muted2)');
+  h+=W.cardHeader('Irrigation', String(status).toUpperCase(), statusColor,
+    lockout || (running ? (currentZone ? zoneNames[currentZone-1] : 'Cycle active') : 'Ready'));
+  var chips=[];
+  chips.push({ label:'ZONES '+configured.length, color:'var(--muted2)', borderColor:'var(--line)' });
+  if(currentZone) chips.push({ label:'ZONE '+currentZone, color:'#1d8cff', borderColor:'rgba(29,140,255,.35)' });
+  if(running) chips.push({ label:'TIME LEFT '+remTxt, color:'#1d8cff', borderColor:'rgba(29,140,255,.35)' });
+  chips.push({ label: on(vals.master_valve)?'MASTER ON':'MASTER OFF', color: on(vals.master_valve)?'#22d97a':'var(--muted2)', borderColor: on(vals.master_valve)?'rgba(34,217,122,.22)':'var(--line2)' });
+  if(vals.flow_sensor!=null) chips.push({ label:'Flow '+vals.flow_sensor, color:'var(--muted2)', borderColor:'var(--line)' });
+  if(vals.soil_moisture!=null) chips.push({ label:'Soil '+vals.soil_moisture+'%', color:'var(--muted2)', borderColor:'var(--line)' });
+  if(vals.rain_sensor!=null) chips.push({ label: on(vals.rain_sensor)?'RAIN':'DRY', color: on(vals.rain_sensor)?'#1d8cff':'var(--muted2)', borderColor:'var(--line)' });
+  if(vals.temp_outdoor!=null) chips.push({ label: vals.temp_outdoor+'\u00b0', color:'var(--muted2)', borderColor:'var(--line)' });
+  if(String(settings.test_mode||'0')==='1') chips.push({ label:'TEST MODE', color:'#ffd978', borderColor:'rgba(255,201,71,.35)' });
+  if(paused) chips.push({ label:'PAUSED', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  h+=W.chipRow(chips);
+  h+=W.statGrid([
+    { label:'Current Zone', value: currentZone ? ('Z'+currentZone) : '—' },
+    { label:'Time Left', value: remTxt },
+    { label:'Configured', value: String(configured.length) }
+  ]);
   h+='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px">';
   configured.forEach(function(i){
     var active=on(vals['zone_'+i]);
@@ -354,25 +367,28 @@ async function waterManagerCommand(id, command){
 }
 async function renderWaterManager(inst){
   var sR={}; try{sR=await api('/automation/status/'+inst.id);}catch(e){}
-  var live=sR.state||sR.live||sR||{}, vals=sR.values||{}, paused=!!sR.paused;
+  var live=sR.state||sR.live||sR||{}, vals=sR.values||{}, settings=sR.settings||{}, paused=!!sR.paused;
   var status=String(live.status || (live.alarm ? 'alarm' : 'idle')).toLowerCase();
   var alarm=status==='alarm' || !!live.alarm;
   function on(v){ return v==='ON' || v===1 || v==='1' || v===true || v==='true'; }
   var leakStates=[1,2,3,4].map(function(i){ return { idx:i, mapped:(inst.mappings||[]).some(function(m){return m.input_key==='leak_sensor_'+i && m.io_id;}), wet:on(vals['leak_sensor_'+i]) }; }).filter(function(z){ return z.mapped; });
   var h='';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px">';
-  h+='<div><div style="font-size:26px;font-weight:900;color:'+(alarm?'#ff6b6b':(paused?'#f59e0b':'#22d97a'))+'">'+(alarm?'ALARM':(paused?'PAUSED':'IDLE'))+'</div><div style="font-size:12px;color:var(--muted2)">'+(live.lockout_reason|| (alarm?'Leak protection active':'Water protection ready'))+'</div></div>';
-  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">';
-  h+='<div style="background:rgba(29,140,255,.08);border:1px solid rgba(29,140,255,.2);border-radius:10px;padding:10px 12px;text-align:center;min-width:72px"><div style="font-size:10px;font-weight:800;color:#1d8cff;text-transform:uppercase">Valve</div><div style="font-size:18px;font-weight:900;margin-top:6px;color:'+(live.shutoff_closed?'#ff6b6b':'#22d97a')+'">'+(live.shutoff_closed?'CLOSED':'OPEN')+'</div></div>';
-  h+='<div style="background:rgba(34,217,122,.08);border:1px solid rgba(34,217,122,.2);border-radius:10px;padding:10px 12px;text-align:center;min-width:72px"><div style="font-size:10px;font-weight:800;color:var(--good);text-transform:uppercase">Leaks</div><div style="font-size:18px;font-weight:900;margin-top:6px">'+leakStates.filter(function(z){return z.wet;}).length+'/'+leakStates.length+'</div></div>';
-  h+='</div></div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">';
-  h+='<span class="pill" style="font-size:10px;border-color:'+(alarm?'rgba(255,107,107,.35)':'var(--line2)')+';color:'+(alarm?'#ff6b6b':'var(--muted2)')+'">'+(alarm?'ALARM ACTIVE':'PROTECTED')+'</span>';
-  h+='<span class="pill" style="font-size:10px">Main '+(live.shutoff_closed?'Closed':'Open')+'</span>';
-  if(vals.flow_sensor!=null) h+='<span class="pill" style="font-size:10px">Flow '+vals.flow_sensor+'</span>';
-  if(vals.pressure_sensor!=null) h+='<span class="pill" style="font-size:10px">Pressure '+vals.pressure_sensor+'</span>';
-  if(live.last_trip_ts) h+='<span class="pill" style="font-size:10px">Trip '+new Date(live.last_trip_ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})+'</span>';
-  h+='</div>';
+  h+=W.cardHeader('Water Manager', alarm?'ALARM':(paused?'PAUSED':'IDLE'), alarm?'#ff6b6b':(paused?'#f59e0b':'#22d97a'),
+    live.lockout_reason || (alarm?'Leak protection active':'Water protection ready'));
+  var chips=[];
+  chips.push({ label: alarm?'ALARM ACTIVE':'PROTECTED', color: alarm?'#ff6b6b':'var(--muted2)', borderColor: alarm?'rgba(255,107,107,.35)':'var(--line2)' });
+  chips.push({ label:'VALVE '+(live.shutoff_closed?'CLOSED':'OPEN'), color: live.shutoff_closed?'#ff6b6b':'#22d97a', borderColor: live.shutoff_closed?'rgba(255,107,107,.3)':'rgba(34,217,122,.28)' });
+  if(vals.flow_sensor!=null) chips.push({ label:'Flow '+vals.flow_sensor, color:'var(--muted2)', borderColor:'var(--line)' });
+  if(vals.pressure_sensor!=null) chips.push({ label:'Pressure '+vals.pressure_sensor, color:'var(--muted2)', borderColor:'var(--line)' });
+  if(live.last_trip_ts) chips.push({ label:'Trip '+new Date(live.last_trip_ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}), color:'var(--muted2)', borderColor:'var(--line)' });
+  if(String(settings.test_mode||'0')==='1') chips.push({ label:'TEST MODE', color:'#ffd978', borderColor:'rgba(255,201,71,.35)' });
+  if(paused) chips.push({ label:'PAUSED', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  h+=W.chipRow(chips);
+  h+=W.statGrid([
+    { label:'Valve', value: live.shutoff_closed?'CLOSED':'OPEN', highlight: !live.shutoff_closed },
+    { label:'Leaks wet', value: leakStates.filter(function(z){return z.wet;}).length+'/'+leakStates.length },
+    { label:'Leak sensors', value: String(leakStates.length) }
+  ]);
   if(leakStates.length){
     h+='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px">';
     leakStates.forEach(function(z){
@@ -405,23 +421,18 @@ async function renderLoadShifter(inst){
   var waitMs=Number(state.wait_restore_ms||0);
   var waitTxt=waitMs>0?Math.ceil(waitMs/1000)+'s':'—';
   var loads=Array.isArray(state.load_states)?state.load_states:[];
-  var h='<div style="display:flex;flex-direction:column;gap:10px">';
-  h+='<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">';
-  h+='<div>';
-  h+='<div style="font-size:11px;color:var(--muted2);font-weight:800;letter-spacing:.04em;text-transform:uppercase">Load Shifter</div>';
-  h+='<div title="'+escHtml(reason)+'" style="margin-top:3px;font-size:24px;font-weight:900;color:'+(status==='SHED'?'#ff6b6b':status==='NO_DATA'?'#f59e0b':'#22d97a')+'">'+(power!=null?power+'W':'—')+'</div>';
-  h+='<div style="font-size:11px;color:var(--muted2);margin-top:2px">'+escHtml(reason)+'</div>';
-  h+='</div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">';
-  h+='<span style="background:rgba(255,255,255,.05);border:1px solid '+(status==='SHED'?'rgba(255,107,107,.35)':status==='NO_DATA'?'rgba(245,158,11,.35)':'rgba(34,217,122,.35)')+';border-radius:999px;padding:4px 10px;font-size:11px;font-weight:800;color:'+(status==='SHED'?'#ff6b6b':status==='NO_DATA'?'#f59e0b':'#22d97a')+'">'+escHtml(status)+'</span>';
-  if(shedCount>0) h+='<span style="background:rgba(255,107,107,.08);border:1px solid rgba(255,107,107,.28);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;color:#ff6b6b">SHED '+shedCount+'</span>';
-  h+='</div>';
-  h+='</div>';
-  h+='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">';
-  h+='<div style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:8px"><div style="font-size:10px;color:var(--muted2);font-weight:800;text-transform:uppercase">Threshold</div><div style="font-size:16px;font-weight:900;margin-top:2px">'+threshold+'W</div></div>';
-  h+='<div style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:8px"><div style="font-size:10px;color:var(--muted2);font-weight:800;text-transform:uppercase">Restore</div><div style="font-size:16px;font-weight:900;margin-top:2px">'+restore+'W</div></div>';
-  h+='<div style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:8px"><div style="font-size:10px;color:var(--muted2);font-weight:800;text-transform:uppercase">Wait</div><div style="font-size:16px;font-weight:900;margin-top:2px">'+waitTxt+'</div></div>';
-  h+='</div>';
+  var h='';
+  h+=W.cardHeader('Load Shifter', power!=null?power+'W':'—', status==='SHED'?'#ff6b6b':status==='NO_DATA'?'#f59e0b':'#22d97a', reason);
+  var chips=[];
+  chips.push({ label: status, color: status==='SHED'?'#ff6b6b':status==='NO_DATA'?'#f59e0b':'#22d97a', borderColor: status==='SHED'?'rgba(255,107,107,.35)':status==='NO_DATA'?'rgba(245,158,11,.35)':'rgba(34,217,122,.35)' });
+  if(shedCount>0) chips.push({ label:'SHED '+shedCount, color:'#ff6b6b', borderColor:'rgba(255,107,107,.28)' });
+  if(paused) chips.push({ label:'PAUSED', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  h+=W.chipRow(chips);
+  h+=W.statGrid([
+    { label:'Threshold', value: threshold+'W' },
+    { label:'Restore', value: restore+'W' },
+    { label:'Wait', value: waitTxt }
+  ]);
   if(loads.length){
     h+='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">';
     loads.forEach(function(l){ if(!l.mapped) return; var badge=l.shed?'SHED':(l.on?'ON':'OFF'); var color=l.shed?'#ff6b6b':(l.on?'#22d97a':'var(--muted2)'); var border=l.shed?'rgba(255,107,107,.28)':(l.on?'rgba(34,217,122,.28)':'var(--line)');
@@ -432,7 +443,6 @@ async function renderLoadShifter(inst){
     h+='</div>';
   }
   if(canEngineerUI()) h+='<button onclick="toggleThermoPause('+inst.id+','+paused+')" style="width:100%;margin-top:4px;padding:9px;border-radius:9px;border:1px solid '+(paused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(paused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(paused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(paused?'▶ Resume':'⏸ Pause')+'</button>';
-  h+='</div>';
   return h;
 }
 
@@ -455,27 +465,26 @@ async function renderPresenceSimulator(inst){
   var eveningEnd=state.evening_end || sp.evening_end || '23:00';
   var inEvening=!!state.in_evening;
   function on(v){ return v==='ON' || v===1 || v==='1' || v===true || v==='true'; }
-  var h='<div style="display:flex;flex-direction:column;gap:10px">';
-  h+='<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">';
-  h+='<div>';
-  h+='<div style="font-size:11px;color:var(--muted2);font-weight:800;letter-spacing:.04em;text-transform:uppercase">Presence Simulator</div>';
-  h+='<div title="'+escHtml(reason)+'" style="margin-top:3px;font-size:24px;font-weight:900;color:'+(armed?'#a855f7':(paused?'#f59e0b':'var(--muted2)'))+'">'+(armed?'ARMED':'DISARMED')+'</div>';
-  h+='<div style="font-size:11px;color:var(--muted2);margin-top:2px">'+escHtml(reason)+'</div>';
-  h+='</div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">';
-  h+='<span style="background:rgba(255,255,255,.05);border:1px solid '+(armed?'rgba(168,85,247,.35)':(paused?'rgba(245,158,11,.35)':'var(--line)'))+';border-radius:999px;padding:4px 10px;font-size:11px;font-weight:800;color:'+(armed?'#a855f7':(paused?'#f59e0b':'var(--muted2)'))+'">'+escHtml(status)+'</span>';
-  if(inEvening) h+='<span style="background:rgba(29,140,255,.08);border:1px solid rgba(29,140,255,.28);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;color:#1d8cff">EVENING</span>';
-  h+='</div></div>';
-  h+='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">';
-  h+='<div style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:8px"><div style="font-size:10px;color:var(--muted2);font-weight:800;text-transform:uppercase">Lights</div><div style="font-size:16px;font-weight:900;margin-top:2px">'+activeLights+'/'+mappedLights+'</div></div>';
-  h+='<div style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:8px"><div style="font-size:10px;color:var(--muted2);font-weight:800;text-transform:uppercase">TV</div><div style="font-size:16px;font-weight:900;margin-top:2px;color:'+(tvOn?'#22d97a':'var(--muted2)')+'">'+(tvOn?'ON':'OFF')+'</div></div>';
-  h+='<div style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:8px"><div style="font-size:10px;color:var(--muted2);font-weight:800;text-transform:uppercase">Awning</div><div style="font-size:16px;font-weight:900;margin-top:2px;color:'+(awningOn?'#22d97a':'var(--muted2)')+'">'+(awningOn?'ON':'OFF')+'</div></div>';
-  h+='</div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:-2px">';
-  h+='<span class="pill" style="font-size:10px">'+escHtml(eveningStart)+'–'+escHtml(eveningEnd)+'</span>';
-  if(String(sp.tv_enable||'0')==='1') h+='<span class="pill" style="font-size:10px">TV READY</span>';
-  if(String(sp.awning_enable||'0')==='1') h+='<span class="pill" style="font-size:10px">AWNING READY</span>';
-  h+='</div>';
+  var actions='';
+  if(canEngineerUI()){
+    actions+='<button onclick="setPresenceArmed('+inst.id+',true)" class="btn btn-sm">Arm</button>';
+    actions+='<button onclick="setPresenceArmed('+inst.id+',false)" class="btn btn-sm ghost">Disarm</button>';
+  }
+  var h='';
+  h+=W.cardHeader('Presence Simulator', armed?'ARMED':'DISARMED', armed?'#a855f7':(paused?'#f59e0b':'var(--muted2)'), reason, actions);
+  var chips=[];
+  chips.push({ label: status, color: armed?'#a855f7':(paused?'#f59e0b':'var(--muted2)'), borderColor: armed?'rgba(168,85,247,.35)':(paused?'rgba(245,158,11,.35)':'var(--line)') });
+  if(inEvening) chips.push({ label:'EVENING', color:'#1d8cff', borderColor:'rgba(29,140,255,.28)' });
+  chips.push({ label: eveningStart+'–'+eveningEnd, color:'var(--muted2)', borderColor:'var(--line)' });
+  if(String(sp.tv_enable||'0')==='1') chips.push({ label:'TV READY', color:'var(--muted2)', borderColor:'var(--line)' });
+  if(String(sp.awning_enable||'0')==='1') chips.push({ label:'AWNING READY', color:'var(--muted2)', borderColor:'var(--line)' });
+  if(paused) chips.push({ label:'PAUSED', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  h+=W.chipRow(chips);
+  h+=W.statGrid([
+    { label:'Lights', value: activeLights+'/'+mappedLights, highlight: activeLights>0 },
+    { label:'TV', value: tvOn?'ON':'OFF', highlight: tvOn },
+    { label:'Awning', value: awningOn?'ON':'OFF', highlight: awningOn }
+  ]);
   var mapped=[1,2,3,4].map(function(i){ return { idx:i, io:(inst.mappings||[]).find(function(m){return m.input_key==='light_'+i && m.io_id;}), on:on(vals['light_'+i]) }; }).filter(function(z){ return !!z.io; });
   if(mapped.length){
     h+='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">';
@@ -488,13 +497,8 @@ async function renderPresenceSimulator(inst){
     h+='</div>';
   }
   if(canEngineerUI()){
-    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px">';
-    h+='<button onclick="setPresenceArmed('+inst.id+',true)" class="btn btn-sm" style="flex:1 1 120px">Arm</button>';
-    h+='<button onclick="setPresenceArmed('+inst.id+',false)" class="btn btn-sm ghost" style="flex:1 1 120px">Disarm</button>';
-    h+='</div>';
     h+='<button onclick="toggleThermoPause('+inst.id+','+paused+')" style="width:100%;margin-top:4px;padding:9px;border-radius:9px;border:1px solid '+(paused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(paused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(paused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(paused?'▶ Resume':'⏸ Pause')+'</button>';
   }
-  h+='</div>';
   return h;
 }
 
@@ -702,41 +706,29 @@ async function renderPoolSpa(inst){
   var hasSource2=(inst.mappings||[]).some(function(m){ return m.input_key==='heat_source_2' && m.io_id; });
 
   var h='';
-  h+='<div style="display:flex;flex-direction:column;gap:10px">';
-
-  h+='<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">';
-  h+='<div>';
-  h+='<div style="font-size:11px;color:var(--muted2);font-weight:800;letter-spacing:.04em;text-transform:uppercase">Pool & Spa</div>';
-  h+='<div style="margin-top:3px;font-size:24px;font-weight:900;color:'+statusColor+'">'+escHtml(status.replace(/_/g,' '))+'</div>';
-  h+='<div style="font-size:11px;color:var(--muted2);margin-top:2px">'+escHtml(reason)+'</div>';
-  h+='</div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">';
-  h+='<span class="pill" style="border-color:'+(status==='FAULT'?'rgba(255,107,107,.35)':status==='SPA'?'rgba(168,85,247,.35)':status==='BACKWASH'?'rgba(245,158,11,.35)':status==='ANTI_FREEZE'?'rgba(6,182,212,.35)':'rgba(34,217,122,.35)')+';color:'+statusColor+'">'+escHtml(status)+'</span>';
-  if(state.spa_active) h+='<span class="pill" style="border-color:rgba(168,85,247,.35);color:#a855f7">SPA '+spaRemaining+'m</span>';
-  if(state.backwash_running) h+='<span class="pill" style="border-color:rgba(245,158,11,.35);color:#f59e0b">BACKWASH</span>';
-  if(state.flow_fault) h+='<span class="pill" style="border-color:rgba(255,107,107,.35);color:#ff6b6b">FLOW FAULT</span>';
-  h+='</div>';
-  h+='</div>';
-
-  h+='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:2px">';
-  h+='<div style="background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.2);border-radius:12px;padding:10px;text-align:center"><div style="font-size:10px;font-weight:800;color:#06b6d4;text-transform:uppercase;letter-spacing:1px">Water</div><div style="font-size:24px;font-weight:900;margin-top:4px">'+waterTxt+'</div><div style="font-size:11px;color:var(--muted2)">target '+targetTxt+'</div></div>';
-  h+='<div style="background:rgba(34,217,122,.08);border:1px solid rgba(34,217,122,.2);border-radius:12px;padding:10px;text-align:center"><div style="font-size:10px;font-weight:800;color:#22d97a;text-transform:uppercase;letter-spacing:1px">Filter Today</div><div style="font-size:24px;font-weight:900;margin-top:4px">'+filterHours+'h</div><div style="font-size:11px;color:var(--muted2)">target '+filterTarget+'h</div></div>';
-  h+='<div style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center"><div style="font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Pressure</div><div style="font-size:24px;font-weight:900;margin-top:4px;color:'+(state.pressure_high?'#ff6b6b':'var(--text)')+'">'+pressureTxt+'</div><div style="font-size:11px;color:var(--muted2)">'+(state.pressure_high?'high':'normal')+'</div></div>';
-  h+='</div>';
-
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap">';
-  if(String(settings.test_mode||'0')==='1') h+=pill('TEST MODE','#ffd978','rgba(255,201,71,.35)');
-  h+=pill('filter '+(state.filter_pump_on?'on':'off'), state.filter_pump_on?'#22d97a':'var(--muted2)', state.filter_pump_on?'rgba(34,217,122,.3)':'var(--line)');
-  h+=pill('target '+(state.filter_target_met?'met':'pending'), state.filter_target_met?'#22d97a':'#f59e0b', state.filter_target_met?'rgba(34,217,122,.3)':'rgba(245,158,11,.35)');
-  if(state.solar_active || state.configured_solar) h+=pill('solar '+(state.solar_active?'active':'ready'), state.solar_active?'#f59e0b':'var(--muted2)', state.solar_active?'rgba(245,158,11,.35)':'var(--line)');
-  if(state.configured_heating) h+=pill('sources '+((state.heat_source_1_on||state.heat_source_2_on)?'active':'ready'), (state.heat_source_1_on||state.heat_source_2_on)?'#ff9a3a':'var(--muted2)', (state.heat_source_1_on||state.heat_source_2_on)?'rgba(255,154,58,.28)':'var(--line)');
-  if(state.configured_spa) h+=pill('spa '+(state.spa_active?'active':'ready'), state.spa_active?'#a855f7':'var(--muted2)', state.spa_active?'rgba(168,85,247,.3)':'var(--line)');
-  if(state.configured_backwash) h+=pill('backwash '+(state.backwash_running?'running':(state.backwash_needed?'needed':'ready')), (state.backwash_running||state.backwash_needed)?'#f59e0b':'var(--muted2)', (state.backwash_running||state.backwash_needed)?'rgba(245,158,11,.35)':'var(--line)');
-  if(state.anti_freeze_active) h+=pill('anti-freeze', '#06b6d4', 'rgba(6,182,212,.3)');
-  if(state.lights_on || state.spa_jets_on || state.configured_spa) h+=pill('lights/jets '+((state.lights_on||state.spa_jets_on)?'on':'ready'), (state.lights_on||state.spa_jets_on)?'#1d8cff':'var(--muted2)', (state.lights_on||state.spa_jets_on)?'rgba(29,140,255,.28)':'var(--line)');
-  if(state.configured_dosing) h+=pill('dosing '+(state.dosing_active?'active':'ready'), state.dosing_active?'#06b6d4':'var(--muted2)', state.dosing_active?'rgba(6,182,212,.28)':'var(--line)');
-  if(state.flow_fault || state.hp1_fault || state.hp2_fault) h+=pill('faults active', '#ff6b6b', 'rgba(255,107,107,.35)');
-  h+='</div>';
+  h+=W.cardHeader('Pool & Spa', status.replace(/_/g,' '), statusColor, reason);
+  var chips=[];
+  chips.push({ label: status, color: statusColor, borderColor: status==='FAULT'?'rgba(255,107,107,.35)':status==='SPA'?'rgba(168,85,247,.35)':status==='BACKWASH'?'rgba(245,158,11,.35)':status==='ANTI_FREEZE'?'rgba(6,182,212,.35)':'rgba(34,217,122,.35)' });
+  if(state.spa_active) chips.push({ label:'SPA '+spaRemaining+'m', color:'#a855f7', borderColor:'rgba(168,85,247,.35)' });
+  if(state.backwash_running) chips.push({ label:'BACKWASH', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  if(state.flow_fault) chips.push({ label:'FLOW FAULT', color:'#ff6b6b', borderColor:'rgba(255,107,107,.35)' });
+  if(String(settings.test_mode||'0')==='1') chips.push({ label:'TEST MODE', color:'#ffd978', borderColor:'rgba(255,201,71,.35)' });
+  chips.push({ label:'filter '+(state.filter_pump_on?'on':'off'), color: state.filter_pump_on?'#22d97a':'var(--muted2)', borderColor: state.filter_pump_on?'rgba(34,217,122,.3)':'var(--line)' });
+  chips.push({ label:'target '+(state.filter_target_met?'met':'pending'), color: state.filter_target_met?'#22d97a':'#f59e0b', borderColor: state.filter_target_met?'rgba(34,217,122,.3)':'rgba(245,158,11,.35)' });
+  if(state.solar_active || state.configured_solar) chips.push({ label:'solar '+(state.solar_active?'active':'ready'), color: state.solar_active?'#f59e0b':'var(--muted2)', borderColor: state.solar_active?'rgba(245,158,11,.35)':'var(--line)' });
+  if(state.configured_heating) chips.push({ label:'sources '+((state.heat_source_1_on||state.heat_source_2_on)?'active':'ready'), color: (state.heat_source_1_on||state.heat_source_2_on)?'#ff9a3a':'var(--muted2)', borderColor: (state.heat_source_1_on||state.heat_source_2_on)?'rgba(255,154,58,.28)':'var(--line)' });
+  if(state.configured_spa) chips.push({ label:'spa '+(state.spa_active?'active':'ready'), color: state.spa_active?'#a855f7':'var(--muted2)', borderColor: state.spa_active?'rgba(168,85,247,.3)':'var(--line)' });
+  if(state.configured_backwash) chips.push({ label:'backwash '+(state.backwash_running?'running':(state.backwash_needed?'needed':'ready')), color: (state.backwash_running||state.backwash_needed)?'#f59e0b':'var(--muted2)', borderColor: (state.backwash_running||state.backwash_needed)?'rgba(245,158,11,.35)':'var(--line)' });
+  if(state.anti_freeze_active) chips.push({ label:'anti-freeze', color:'#06b6d4', borderColor:'rgba(6,182,212,.3)' });
+  if(state.lights_on || state.spa_jets_on || state.configured_spa) chips.push({ label:'lights/jets '+((state.lights_on||state.spa_jets_on)?'on':'ready'), color: (state.lights_on||state.spa_jets_on)?'#1d8cff':'var(--muted2)', borderColor: (state.lights_on||state.spa_jets_on)?'rgba(29,140,255,.28)':'var(--line)' });
+  if(state.configured_dosing) chips.push({ label:'dosing '+(state.dosing_active?'active':'ready'), color: state.dosing_active?'#06b6d4':'var(--muted2)', borderColor: state.dosing_active?'rgba(6,182,212,.28)':'var(--line)' });
+  if(state.flow_fault || state.hp1_fault || state.hp2_fault) chips.push({ label:'faults active', color:'#ff6b6b', borderColor:'rgba(255,107,107,.35)' });
+  h+=W.chipRow(chips);
+  h+=W.statGrid([
+    { label:'Water', value: waterTxt + ' / ' + targetTxt },
+    { label:'Filter Today', value: filterHours+'h / '+filterTarget+'h' },
+    { label:'Pressure', value: pressureTxt, highlight: !state.pressure_high }
+  ]);
 
   h+='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">';
   h+='<div style="border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:10px;padding:10px">';
@@ -781,8 +773,6 @@ async function renderPoolSpa(inst){
   if(state.hp1_fault) h+=pill('hp1 fault','#ff6b6b','rgba(255,107,107,.35)');
   if(state.hp2_fault) h+=pill('hp2 fault','#ff6b6b','rgba(255,107,107,.35)');
   h+='</div></div>';
-  h+='</div>';
-
   if(canEngineerUI()){
     h+='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px">';
     h+='<button onclick="poolSpaCommand('+inst.id+',\'start_spa_boost\')" style="padding:8px;border-radius:9px;border:1px solid rgba(168,85,247,.3);background:rgba(168,85,247,.08);color:#a855f7;font-size:11px;font-weight:800;cursor:pointer">Start Spa Boost</button>';
@@ -798,7 +788,7 @@ async function renderPoolSpa(inst){
   return h;
 }
 
-var MODULE_ACCENT={solar:'#ff9a3a',thermostat:'#1d8cff',lighting:'#f5c842',energy:'#f59e0b',custom:'#a855f7',awning:'#22d97a',water_manager:'#3ab8ff',load_shifter:'#f59e0b',presence_simulator:'#a855f7',maintenance:'#94a3b8',hydronic_manager:'#ff6b35',pool_spa:'#06b6d4'};
+var MODULE_ACCENT={solar:'#ff9a3a',thermostat:'#00c8ff',advanced_thermostat:'#00c8ff',basic_thermostat:'#00c8ff',call_thermostat:'#00c8ff',zoned_thermostat:'#00c8ff',lighting:'#ffd700',energy:'#f59e0b',custom:'#a855f7',awning:'#94a3b8',water_manager:'#3ab8ff',load_shifter:'#f59e0b',presence_simulator:'#a855f7',maintenance:'#94a3b8',hydronic_manager:'#ff6b35',pool_spa:'#06b6d4',irrigation:'#22d97a',smart_lighting:'#f0c040',staircase:'#ffd700',dimming_lighting:'#ffd700'};
 var MODULE_ICON={solar:'\u2600\ufe0f',thermostat:'\ud83c\udf21\ufe0f',lighting:'\ud83d\udca1',energy:'\u26a1',custom:'\u2699\ufe0f',awning:'\ud83e\ude9f',water_manager:'\ud83d\udca7',load_shifter:'\u26a1',presence_simulator:'\ud83c\udfe0',maintenance:'\ud83d\udd27',hydronic_manager:'🌡️',pool_spa:'🏊'};
 
 async function renderInstance(inst){
@@ -806,10 +796,11 @@ async function renderInstance(inst){
   var cardId='inst-card-'+inst.id;
   var card=document.getElementById(cardId);
   var isNew=!card;
-  if(isNew){card=document.createElement('div');card.id=cardId;card.className='inst-card';card.style.setProperty('--inst-accent',MODULE_ACCENT[inst.module_id]||'#1d8cff');grid.appendChild(card);}
+  var def = inst.definition || {};
+  if(isNew){card=document.createElement('div');card.id=cardId;card.className='inst-card';card.style.setProperty('--inst-accent',def.color||MODULE_ACCENT[inst.module_id]||'#1d8cff');grid.appendChild(card);}
   card.classList.toggle('wide-card', false);
   card.classList.toggle('thermo-card', false);
-  var icon=MODULE_ICON[inst.module_id]||'\ud83d\udce6';
+  var icon=def.icon||MODULE_ICON[inst.module_id]||'\ud83d\udce6';
   if(isNew){card.innerHTML='<div class="inst-header"><div class="inst-name">'+icon+' '+escapeHTML(inst.name||'Instance #'+inst.id)+'</div><div class="inst-id">#'+inst.id+'</div></div><div id="inst-body-'+inst.id+'"><div style="color:var(--muted);font-size:12px">Loading...</div></div>';}
   var content='';
   try{
@@ -827,6 +818,9 @@ async function renderInstance(inst){
     else if(inst.module_id==='load_shifter')content=await renderLoadShifter(inst);
     else if(inst.module_id==='presence_simulator')content=await renderPresenceSimulator(inst);
     else if(inst.module_id==='energy')content=await renderEnergy(inst);
+    else if(inst.module_id==='custom' && typeof window.renderCustomModule==='function')content=await window.renderCustomModule(inst);
+    else if(inst.module_id==='hydronic_manager' && typeof window.renderHydronicManagerModule==='function')content=await window.renderHydronicManagerModule(inst);
+    else if(inst.module_id==='maintenance' && typeof window.renderMaintenanceModule==='function')content=await window.renderMaintenanceModule(inst);
     else if(inst.module_id==='basic_thermostat'||inst.module_id==='call_thermostat'||inst.module_id==='zoned_thermostat')content=await renderThermostat(inst);
     else content='<div style="color:var(--muted);font-size:12px">'+escapeHTML(inst.module_id)+' \u2014 coming soon</div>';
   }catch(e){content='<div style="color:var(--bad);font-size:12px">Error: '+escapeHTML(e.message)+'</div>';}
@@ -978,28 +972,24 @@ async function renderStaircase(inst){
   var pir=v.pir_sensor;
   var motion=pir==='ON'||pir==='1'||pir==='true'||pir===1||pir===true;
   var sourceLabelMap={manual:'Manual',switch:'Switch',pir:'PIR',timer:'Timer'};
-  var h='<div style="display:flex;flex-direction:column;gap:10px">';
-  h+='<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">';
-  h+='<div><div style="font-size:11px;color:var(--muted2);font-weight:800;letter-spacing:.04em;text-transform:uppercase">Staircase</div>';
-  h+='<div style="margin-top:3px;font-size:24px;font-weight:900;color:'+(isOn?'#f5c842':'var(--muted2)')+'">'+(isOn?'ON':'OFF')+'</div>';
-  h+='<div style="font-size:11px;color:var(--muted2);margin-top:2px">'+escHtml(sourceLabelMap[source]||'Timer')+' • '+escHtml(lastReason.length>42?(lastReason.slice(0,42)+'…'):lastReason)+'</div></div>';
-  h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">';
-  h+='<button onclick="manualStaircase('+inst.id+','+isOn+')" style="padding:9px 14px;border-radius:10px;border:1px solid '+(isOn?'rgba(245,200,66,.5)':'var(--line2)')+';background:'+(isOn?'rgba(245,200,66,.15)':'rgba(255,255,255,.05)')+';color:'+(isOn?'#f5c842':'var(--text)')+';font-size:12px;font-weight:800;cursor:pointer">'+(isOn?'Turn OFF':'Turn ON')+'</button>';
-  if(state.manual_active || source==='manual') h+='<button onclick="clearStaircaseManual('+inst.id+')" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.08);color:#f59e0b;font-size:12px;font-weight:800;cursor:pointer">Clear Manual</button>';
-  h+='</div></div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap">';
-  h+='<span style="background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;color:'+(isOn?'#22d97a':'var(--muted2)')+'">'+(isOn?'LIGHT ON':'LIGHT OFF')+'</span>';
-  if(state.manual_active) h+='<span style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;color:#f59e0b">MANUAL</span>';
-  if(motion || state.motion_active) h+='<span style="background:rgba(34,217,122,.08);border:1px solid rgba(34,217,122,.28);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;color:#22d97a">MOTION</span>';
-  h+='</div>';
-  h+='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">';
-  function miniStat(label,val,hi){return '<div style="border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:10px;padding:8px 9px"><div style="font-size:10px;color:var(--muted2);font-weight:800;letter-spacing:.04em;text-transform:uppercase">'+label+'</div><div style="margin-top:3px;font-size:12px;font-weight:800;color:'+(hi?'#22d97a':'var(--text)')+'">'+val+'</div></div>';}
-  h+=miniStat('Source', escHtml(sourceLabelMap[source]||'Timer'), false);
-  h+=miniStat('PIR', motion ? 'Detected' : 'Idle', motion);
-  h+=miniStat('Timer', timerRemaining>0 ? (timerRemaining+'s') : '0s', timerRemaining>0);
-  h+='</div>';
+  var actions='';
+  actions+='<button onclick="manualStaircase('+inst.id+','+isOn+')" style="padding:9px 14px;border-radius:10px;border:1px solid '+(isOn?'rgba(245,200,66,.5)':'var(--line2)')+';background:'+(isOn?'rgba(245,200,66,.15)':'rgba(255,255,255,.05)')+';color:'+(isOn?'#f5c842':'var(--text)')+';font-size:12px;font-weight:800;cursor:pointer">'+(isOn?'Turn OFF':'Turn ON')+'</button>';
+  if(state.manual_active || source==='manual') actions+='<button onclick="clearStaircaseManual('+inst.id+')" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.08);color:#f59e0b;font-size:12px;font-weight:800;cursor:pointer">Clear Manual</button>';
+  var h='';
+  h+=W.cardHeader('Staircase', isOn?'ON':'OFF', isOn?'#f5c842':'var(--muted2)',
+    (sourceLabelMap[source]||'Timer')+' • '+lastReason, actions);
+  var chips=[];
+  chips.push({ label: isOn?'LIGHT ON':'LIGHT OFF', color: isOn?'#22d97a':'var(--muted2)', borderColor: isOn?'rgba(34,217,122,.25)':'var(--line)' });
+  if(state.manual_active) chips.push({ label:'MANUAL', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  if(motion || state.motion_active) chips.push({ label:'MOTION', color:'#22d97a', borderColor:'rgba(34,217,122,.35)' });
+  if(String(st.settings && st.settings.test_mode||'0')==='1') chips.push({ label:'TEST MODE', color:'#ffd978', borderColor:'rgba(255,201,71,.35)' });
+  h+=W.chipRow(chips);
+  h+=W.statGrid([
+    { label:'Source', value: sourceLabelMap[source]||'Timer' },
+    { label:'PIR', value: motion ? 'Detected' : 'Idle', highlight: motion },
+    { label:'Timer', value: timerRemaining>0 ? (timerRemaining+'s') : '0s', highlight: timerRemaining>0 }
+  ]);
   if(canEngineerUI()) h+='<button onclick="toggleLightPause('+inst.id+','+isPaused+')" style="width:100%;margin-top:2px;padding:8px;border-radius:9px;border:1px solid '+(isPaused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(isPaused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(isPaused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(isPaused?'▶ Resume':'⏸ Pause Automation')+'</button>';
-  h+='</div>';
   return h;
 }
 async function manualStaircase(id,isOn){ try{await api('/automation/staircase/'+id+'/manual',{method:'POST',body:JSON.stringify({on:!isOn})});}catch(e){toast('Cannot control');} setTimeout(function(){rerenderInstance(id);},220); }
@@ -1026,14 +1016,19 @@ async function renderAwning(inst){
   else if(lastReason.toLowerCase().includes('deploy')||lastReason.toLowerCase().includes('open')){stateLabel='Open';stateColor='#22d97a';}
   else if(lastReason.toLowerCase().includes('retract')||lastReason.toLowerCase().includes('clos')){stateLabel='Closed';stateColor='#f59e0b';}
 
-  var h='<div style="display:flex;flex-direction:column;gap:10px">';
-
-  // State header
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">';
-  h+='<div><div style="font-size:22px;font-weight:800;color:'+stateColor+'">🪟 '+stateLabel+'</div>';
-  h+='<div style="font-size:11px;color:var(--muted2);margin-top:2px">'+escHtml(lastReason)+'</div></div>';
-  if(windHigh||isRaining) h+='<span style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:4px 10px;font-size:11px;font-weight:800">'+(windHigh?'⚠️ HIGH WIND':'🌧️ RAIN')+'</span>';
-  h+='</div>';
+  var h='';
+  h+=W.cardHeader('Awning / Blind Control', stateLabel, stateColor, lastReason);
+  var chips=[];
+  if(windHigh) chips.push({ label:'HIGH WIND', color:'#ef4444', borderColor:'rgba(239,68,68,.35)' });
+  if(isRaining) chips.push({ label:'RAIN', color:'#1d8cff', borderColor:'rgba(29,140,255,.35)' });
+  if(wind!==null) chips.push({ label: wind+' km/h', color: windHigh?'#ef4444':'var(--muted2)', borderColor: windHigh?'rgba(239,68,68,.35)':'var(--line)' });
+  if(rain!==null) chips.push({ label: isRaining?'Rain':'Dry', color: isRaining?'#1d8cff':'var(--muted2)', borderColor:'var(--line)' });
+  if(lux!==null) chips.push({ label: lux+' lux', color:'var(--muted2)', borderColor:'var(--line)' });
+  if(relayOpen) chips.push({ label:'OPENING', color:'#22d97a', borderColor:'rgba(34,217,122,.35)' });
+  if(relayClosed) chips.push({ label:'CLOSING', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  if(String(sp.test_mode||'0')==='1') chips.push({ label:'TEST MODE', color:'#ffd978', borderColor:'rgba(255,201,71,.35)' });
+  if(isPaused) chips.push({ label:'PAUSED', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  h+=W.chipRow(chips);
 
   // Manual controls
   h+='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px">';
@@ -1043,32 +1038,16 @@ async function renderAwning(inst){
   h+='<button onclick="awningCmd('+inst.id+',\'close\')" style="'+btnStyle+';border-color:rgba(245,158,11,.4);color:#f59e0b">▼ Close</button>';
   h+='</div>';
 
-  // Sensor pills
-  var pills=[];
-  if(wind!==null) pills.push({icon:'💨',val:wind+' km/h',warn:windHigh});
-  if(rain!==null) pills.push({icon:'🌧️',val:isRaining?'Rain':'Dry',warn:isRaining});
-  if(lux!==null)  pills.push({icon:'☀️',val:lux+' lux',warn:false});
-  if(pills.length){
-    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">';
-    pills.forEach(function(p){
-      h+='<span style="background:rgba(255,255,255,.05);border:1px solid '+(p.warn?'rgba(239,68,68,.4)':'var(--line)')+';border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;color:'+(p.warn?'#ef4444':'var(--text)')+'">'+p.icon+' '+p.val+'</span>';
-    });
-    h+='</div>';
-  }
-
-  // Setpoints mini row
-  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">';
-  if(String(sp.test_mode||'0')==='1') h+='<span class="pill" style="font-size:10px;border-color:rgba(255,201,71,.35);color:#ffd978">TEST MODE</span>';
-  h+='<span style="font-size:10px;color:var(--muted2)">Retract ≥ '+(sp.wind_retract||40)+' km/h</span>';
-  h+='<span style="font-size:10px;color:var(--muted2)">•</span>';
-  h+='<span style="font-size:10px;color:var(--muted2)">Rain: '+(sp.rain_retract==='1'||sp.rain_retract===1?'enabled':'disabled')+'</span>';
-  h+='</div>';
+  h+=W.statGrid([
+    { label:'Retract ≥', value: (sp.wind_retract||40)+' km/h' },
+    { label:'Rain', value: (sp.rain_retract==='1'||sp.rain_retract===1)?'Enabled':'Disabled' },
+    { label:'Move time', value: (sp.move_time||30)+'s' },
+  ]);
 
   // Pause
   if(canEngineerUI()){
     h+='<button onclick="toggleAwningPause('+inst.id+','+isPaused+')" style="width:100%;margin-top:6px;padding:8px;border-radius:9px;border:1px solid '+(isPaused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(isPaused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(isPaused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(isPaused?'▶ Resume':'⏸ Pause Automation')+'</button>';
   }
-  h+='</div>';
   return h;
 }
 async function awningCmd(id,cmd){
@@ -1191,45 +1170,23 @@ async function renderEnergy(inst){
   var relayMap=(inst.mappings||[]).find(function(m){return m.input_key==='relay'&&m.io_id;});
 
   var h='';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap">';
-  h+='<span class="pill" style="border-color:'+(status==='ALERT'?'rgba(255,107,107,.35)':status==='PAUSED'?'rgba(245,158,11,.35)':'rgba(34,217,122,.35)')+';color:'+(status==='ALERT'?'#ff6b6b':status==='PAUSED'?'#f59e0b':'#22d97a')+'">'+status+'</span>';
-  if(alertAbove>0) h+='<span class="pill">Alert '+Math.round(alertAbove)+'W</span>';
-  if(relayMap) h+='<span class="pill">Relay '+(state.relay_on?'ON':'Ready')+'</span>';
-  h+='</div>';
-  h+='<div style="font-size:11px;color:var(--muted2);text-align:right">'+escHtml(reason).slice(0,44)+'</div>';
-  h+='</div>';
+  h+=W.cardHeader('Energy Monitor', status, status==='ALERT'?'#ff6b6b':status==='PAUSED'?'#f59e0b':'#22d97a', reason);
+  var chips=[];
+  if(alertAbove>0) chips.push({ label:'Alert '+Math.round(alertAbove)+'W', color:'var(--muted2)', borderColor:'var(--line)' });
+  if(relayMap) chips.push({ label:'Relay '+(state.relay_on?'ON':'Ready'), color: state.relay_on?'#1d8cff':'var(--muted2)', borderColor: state.relay_on?'rgba(29,140,255,.28)':'var(--line)' });
+  if(pwMap) chips.push({ label:'Meter mapped', color:'var(--muted2)', borderColor:'var(--line)' });
+  chips.push({ label:'Tariff €'+tariff.toFixed(2)+'/kWh', color:'var(--muted2)', borderColor:'var(--line)' });
+  if(paused) chips.push({ label:'PAUSED', color:'#f59e0b', borderColor:'rgba(245,158,11,.35)' });
+  h+=W.chipRow(chips);
 
-  h+='<div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin-bottom:10px">';
-  h+='<div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:12px;padding:10px;text-align:center">';
-  h+='<div style="font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Live power</div>';
-  h+='<div style="font-size:30px;font-weight:900;color:'+wattColor+';line-height:1.05;margin-top:4px">'+(watts!=null?Math.round(watts):'—')+'</div>';
-  h+='<div style="font-size:11px;color:var(--muted2)">W</div>';
-  h+='</div>';
-  h+='<div style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center">';
-  h+='<div style="font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Today</div>';
-  h+='<div style="font-size:18px;font-weight:900;margin-top:4px">'+kwhToday.toFixed(2)+'<span style="font-size:11px;color:var(--muted2)"> kWh</span></div>';
-  h+='<div style="font-size:11px;color:var(--muted2)">€'+costToday.toFixed(2)+'</div>';
-  h+='</div>';
-  h+='<div style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center">';
-  h+='<div style="font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Month</div>';
-  h+='<div style="font-size:18px;font-weight:900;margin-top:4px">'+kwhMonth.toFixed(2)+'<span style="font-size:11px;color:var(--muted2)"> kWh</span></div>';
-  h+='<div style="font-size:11px;color:var(--muted2)">€'+costMonth.toFixed(2)+'</div>';
-  h+='</div>';
-  h+='</div>';
-
-  h+='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px">';
-  h+='<div class="compact-badge"><span class="k">Peak today</span><span class="v">'+Math.round(peakD||0)+'W</span></div>';
-  h+='<div class="compact-badge"><span class="k">Peak month</span><span class="v">'+Math.round(peakM||0)+'W</span></div>';
-  h+='<div class="compact-badge"><span class="k">Total</span><span class="v">'+kwhTotal.toFixed(1)+'kWh</span></div>';
-  h+='</div>';
-
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">';
-  h+='<span class="pill">Tariff €'+tariff.toFixed(2)+'/kWh</span>';
-  if(pwMap) h+='<span class="pill">Meter mapped</span>';
-  if(relayMap) h+='<span class="pill">Relay mapped</span>';
-  h+='</div>';
-
+  h+=W.statGrid([
+    { label:'Live power', value: watts!=null?Math.round(watts)+' W':'—', highlight: watts!=null && watts>0 && !(alertAbove>0 && watts>alertAbove) },
+    { label:'Today', value: kwhToday.toFixed(2)+' kWh • €'+costToday.toFixed(2) },
+    { label:'Month', value: kwhMonth.toFixed(2)+' kWh • €'+costMonth.toFixed(2) },
+    { label:'Peak today', value: Math.round(peakD||0)+'W' },
+    { label:'Peak month', value: Math.round(peakM||0)+'W' },
+    { label:'Total', value: kwhTotal.toFixed(1)+' kWh' },
+  ]);
   if(pwMap){
     h+='<a href="/history.html?io='+pwMap.io_id+'" style="display:block;text-align:center;font-size:11px;color:var(--blue);margin-top:4px;padding-top:8px;border-top:1px solid var(--line)">📈 View power history</a>';
   }

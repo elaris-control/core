@@ -46,7 +46,7 @@ function clearManual(instId) { manualState.delete(instId); }
 const BASIC_LIGHT_MODULE = {
   id: 'basic_light',
   name: 'Basic Light',
-  icon: '\u{1F4A1}',
+  icon: '💡',
   description: 'Simple switch-to-relay lighting. Follow mode (rocker) or toggle mode (push button).',
   color: '#ffd700',
   category: 'lighting',

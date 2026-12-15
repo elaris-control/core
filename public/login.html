@@ -280,7 +280,7 @@ body {
   </div>
 
   <div class="footer-note">
-    ELARIS v0.2 · <a href="#">Βοήθεια</a>
+    ELARIS v0.2 · <a href="#">Help</a>
   </div>
 
 </div>
@@ -288,7 +288,7 @@ body {
 <script>
 const params = new URLSearchParams(location.search);
 if (params.get("error")) {
-  showMsg("Σφάλμα σύνδεσης: " + params.get("error"), "error");
+  showMsg("Connection error: " + params.get("error"), "error");
 }
 
 // Check if OAuth is enabled

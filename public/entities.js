@@ -912,7 +912,7 @@ function openOverride(ioId, name, type, key) {
   document.getElementById('ovrTitle').textContent = 'Override: ' + (name || 'IO #'+ioId);
   var typeName = String(type||'').toUpperCase();
   
-  // Έλεγχος αν είναι DI βάσει του key (π.χ. tele.di_1)
+  // Check whether this is a DI based on its key (e.g. tele.di_1)
   var isDI = key && (key.includes('di_') || key.toUpperCase().includes('DI'));
   
   var isOutput = typeName === 'DO' || typeName === 'AO' || typeName === 'RELAY' || typeName === 'DIMMER';
@@ -926,7 +926,7 @@ function openOverride(ioId, name, type, key) {
   var curVal = cur && cur.active ? cur.value : '';
   document.getElementById('ovrHiddenVal').value = curVal || '';
 
-  // Αν είναι DI (ακόμα και αν ο τύπος είναι sensor), το θεωρούμε Binary (ON/OFF)
+  // If it is a DI (even when the type is sensor), treat it as Binary (ON/OFF)
   var isBinary = typeName === 'DO' || typeName === 'RELAY' || typeName === 'DI' || isDI;
   var isAnalog = typeName === 'AO' || typeName === 'DIMMER';
   var isNumeric = typeName === 'AI' || typeName === 'SENSOR';

@@ -57,7 +57,7 @@ function clearManual(instId) { manualState.delete(instId); }
 const SCHEDULED_LIGHT_MODULE = {
   id: 'scheduled_light',
   name: 'Scheduled Light',
-  icon: '\u{1F4A1}',
+  icon: '💡',
   description: 'Switch + time schedule with sunrise/sunset support.',
   color: '#ffd700',
   category: 'lighting',

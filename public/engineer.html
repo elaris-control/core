@@ -141,7 +141,7 @@
       <button type="button" id="themeBtn" aria-label="Theme">🌙</button>
     </div>
 
-    <div class="muted">Βάλε τον engineer code για να ανοίξει το Installer.</div>
+    <div class="muted">Enter the engineer code to open the Installer.</div>
 
     <input id="code" type="password" placeholder="Engineer code" autocomplete="one-time-code" />
     <button id="btn" type="button">Unlock</button>
@@ -192,7 +192,7 @@
       const msg = document.getElementById("msg");
       msg.textContent = "";
 
-      if (!code) { msg.textContent = "Βάλε code."; return; }
+      if (!code) { msg.textContent = "Enter a code."; return; }
 
       const res = await fetch("/api/engineer/unlock", {
         method: "POST",

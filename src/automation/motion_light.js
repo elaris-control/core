@@ -63,7 +63,7 @@ function clearManual(instId) { manualState.delete(instId); }
 const MOTION_LIGHT_MODULE = {
   id: 'motion_light',
   name: 'Motion Light',
-  icon: '\u{1F4A1}',
+  icon: '💡',
   description: 'Switch + PIR motion sensor with auto-OFF timer.',
   color: '#ffd700',
   category: 'lighting',

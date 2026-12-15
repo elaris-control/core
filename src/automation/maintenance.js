@@ -232,7 +232,7 @@ const MAINTENANCE_MODULE = {
   icon:        '🔧',
   description: 'Counts operating hours and starts for pumps, boilers, AC units. Minor + major service intervals, service log with notes/parts, start counting, and predictive next-service-date estimate.',
   color:       '#94a3b8',
-  category:    'hydraulic',
+  category:    'energy',
 
   inputs: [
     { key: 'equipment_1', label: 'Equipment 1 (relay/DI)', type: 'relay', required: true,

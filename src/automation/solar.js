@@ -162,12 +162,12 @@ function createSolarAutomation({ db, mqttApi: _mqttApi, broadcast }) {
     // Turn ON: differential large enough AND solar warm enough
     else if (!isOn && diff >= dtOn && tempSolar >= minSolar) {
       targetState = "ON";
-      reason = `ΔT=${diff.toFixed(1)}°C >= ${dtOn}°C (ON threshold)`;
+      reason = `dT=${diff.toFixed(1)}°C >= ${dtOn}°C (ON threshold)`;
     }
     // Turn OFF: differential too small
     else if (isOn && diff <= dtOff) {
       targetState = "OFF";
-      reason = `ΔT=${diff.toFixed(1)}°C <= ${dtOff}°C (OFF threshold)`;
+      reason = `dT=${diff.toFixed(1)}°C <= ${dtOff}°C (OFF threshold)`;
     }
 
     if (targetState && targetState !== (isOn ? "ON" : "OFF")) {

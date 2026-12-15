@@ -80,6 +80,10 @@ function renderPresenceSummary(inst, settings, live) {
   return html;
 }
 
+function analyzePresenceSimulatorMappings(currentMappings = {}) {
+  return analyzePresenceMappings(currentMappings);
+}
+
 registerModule('presence_simulator', {
   hasAuto: false,
   summaryBoxId: 'presenceCommissioningSummary',

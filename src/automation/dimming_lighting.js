@@ -113,7 +113,7 @@ const DIMMING_LIGHTING_MODULE = {
   name:        'Dimming Lighting',
   icon:        '💡',
   description: 'Up/Down button dimmer with configurable step and double-tap levels. Optional relay follows AO.',
-  color:       '#f5c842',
+  color:       '#ffd700',
   category:    'lighting',
   inputs: [
     { key: 'di_up',   label: 'Up Button (DI)',    type: 'sensor', required: false, description: 'Press → level + step%' },

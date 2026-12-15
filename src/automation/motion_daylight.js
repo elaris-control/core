@@ -75,7 +75,7 @@ function clearManual(instId) { manualState.delete(instId); }
 const MOTION_DAYLIGHT_MODULE = {
   id: 'motion_daylight',
   name: 'Motion + Daylight',
-  icon: '\u{1F4A1}',
+  icon: '💡',
   description: 'Switch + PIR + lux. Motion triggers light only when dark.',
   color: '#ffd700',
   category: 'lighting',

@@ -10,13 +10,13 @@ const { piStep } = require("./pi");
  *   OFF -> STARTING -> KICKSTART -> RUNNING -> STOPPING -> OFF
  *
  * NEW v19:
- *   - KICKSTART: pump κάνει burst στο maxSpeed για cfg.kickstartS sec
- *     (ξεκαθαρίζει αέρα από collector), μετά ramp στο minSpeed.
+ *   - KICKSTART: pump bursts at maxSpeed for cfg.kickstartS sec
+ *     (bleeds air out of the collector), then ramps to minSpeed.
  *     cfg.kickstartS = 0 → disabled.
  *
- *   - Anti-cycling: μετά από STOP, ο pump δεν μπορεί να ξεκινήσει για
- *     cfg.antiCycleS sec. Αποφεύγει rapid on/off όταν ΔΤ παίζει γύρω
- *     από το threshold.
+ *   - Anti-cycling: after STOP, the pump cannot restart for
+ *     cfg.antiCycleS sec. Prevents rapid on/off when dT hovers around
+ *     the threshold.
  *     cfg.antiCycleS = 0 → disabled.
  */
 
@@ -35,7 +35,7 @@ function createVspdPumpController() {
 function updateVspdPump(ctrl, nowMs, input, cfg) {
   const now = nowMs || Date.now();
 
-  // EMA filter on ΔT
+  // EMA filter on dT
   const dtRaw = input.tempSolar - input.tempBoiler;
   ctrl.dtFilt = (ctrl.dtFilt == null)
     ? dtRaw

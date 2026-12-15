@@ -31,7 +31,7 @@
       if (state.manual_active) chips.push({ label: 'MANUAL', color: '#f59e0b', borderColor: 'rgba(245,158,11,.35)' });
 
       var html = '';
-      html += W.cardHeader('Lighting', state.output_on ? 'On' : 'Off', state.output_on ? '#22d97a' : 'var(--muted2)', state.last_reason || 'No activity', '');
+      html += W.cardHeader('Advanced Lighting', state.output_on ? 'On' : 'Off', state.output_on ? '#22d97a' : 'var(--muted2)', state.last_reason || 'No activity', '');
       html += W.chipRow(chips);
       return html;
     }).catch(function(e){

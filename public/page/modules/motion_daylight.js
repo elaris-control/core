@@ -21,7 +21,7 @@
       var state = lData.state || {};
 
       var h = '';
-      h += W.cardHeader('Motion Daylight', state.status || 'Idle',
+      h += W.cardHeader('Motion + Daylight', state.status || 'Idle',
         state.status === 'active' || state.output_on ? '#22d97a' : 'var(--muted2)',
         state.last_reason || 'No activity', '');
 

@@ -9,7 +9,7 @@ function tryRequire(path) {
 }
 
 const { MODULE: SOLAR_MODULE            } = tryRequire('./solar')            || {};
-  const { MODULE: ADVANCED_THERMOSTAT_MODULE } = tryRequire('./advanced_thermostat') || {};
+const { MODULE: ADVANCED_THERMOSTAT_MODULE } = tryRequire('./advanced_thermostat') || {};
 const { MODULE: BASIC_THERMOSTAT_MODULE } = tryRequire('./basic_thermostat') || {};
 const { MODULE: CALL_THERMOSTAT_MODULE  } = tryRequire('./call_thermostat')  || {};
 const { MODULE: ZONED_THERMOSTAT_MODULE } = tryRequire('./zoned_thermostat') || {};
@@ -53,6 +53,7 @@ const CATEGORIES = [
   { id: "shading",   label: "Shading / Blinds",    icon: "🌬️" },
   { id: "custom",    label: "Engineering Rules",   icon: "⚙️" },
   { id: "smart",     label: "Smart Scenes",         icon: "✨" },
+  { id: "energy",    label: "Energy & Monitoring",  icon: "⚡" },
   { id: "safety",    label: "Safety & Protection",  icon: "🛡️" },
   { id: "water",     label: "Water / Irrigation",    icon: "🌿" },
 ];

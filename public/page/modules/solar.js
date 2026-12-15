@@ -33,7 +33,7 @@
         color: statusColor,
         borderColor: statusColor !== 'var(--muted2)' ? statusColor.replace(')', ',.35)').replace('#', 'rgba(') : 'var(--line)'
       });
-      if (state.diff != null) chips.push({ label: 'ΔT ' + state.diff + '°C', color: state.diff > 0 ? '#22d97a' : 'var(--muted)', borderColor: state.diff > 0 ? 'rgba(34,217,122,.25)' : 'var(--line)' });
+      if (state.diff != null) chips.push({ label: 'dT ' + state.diff + '°C', color: state.diff > 0 ? '#22d97a' : 'var(--muted)', borderColor: state.diff > 0 ? 'rgba(34,217,122,.25)' : 'var(--line)' });
       if (state.temp_solar != null) chips.push({ label: 'Solar ' + state.temp_solar + '°C', color: 'var(--muted2)', borderColor: 'var(--line)' });
       if (state.temp_boiler != null) chips.push({ label: 'Boiler ' + state.temp_boiler + '°C', color: 'var(--muted2)', borderColor: 'var(--line)' });
       if (state.pump_run) chips.push({ label: 'PUMP ON', color: '#22d97a', borderColor: 'rgba(34,217,122,.35)' });

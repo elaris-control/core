@@ -80,7 +80,7 @@ function renderEnergySummary(inst, settings, live) {
   return html;
 }
 
-registerModule('energy_manager', {
+registerModule('energy', {
   hasAuto: false,
   summaryBoxId: 'energyCommissioningSummary',
   updateCommissioningSummary(m) { updateEnergyCommissioningSummary(m); },

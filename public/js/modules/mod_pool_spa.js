@@ -69,7 +69,7 @@ function analyzePoolSpaMappings(currentMappings={}) {
   if (!core.filterPump) issues.push({ severity:'bad', message:'Map the filter pump relay.' });
   if (!core.tempWater) issues.push({ severity:'bad', message:'Map the pool water temperature sensor.' });
   if (heating.source2 && !heating.source1) issues.push({ severity:'bad', message:'Heat Source 2 is mapped, but Heat Source 1 is missing. Source 2 is fallback-only in this module.' });
-  if (heating.solarPump && !heating.collector) issues.push({ severity:'warn', message:'Solar pump is mapped without collector temperature. Solar heating cannot calculate ΔT.' });
+  if (heating.solarPump && !heating.collector) issues.push({ severity:'warn', message:'Solar pump is mapped without collector temperature. Solar heating cannot calculate dT.' });
   if (heating.collector && !heating.solarPump) issues.push({ severity:'warn', message:'Collector temperature is mapped without solar pump output.' });
   if (heating.buffer && !heating.solarPump) issues.push({ severity:'info', message:'Buffer temperature is mapped, but solar pump is missing. Thermal dump will not run.' });
   if ((heating.source1 || heating.source2 || heating.solarPump) && !safety.flow) issues.push({ severity:'info', message:'Add a flow switch for safer heater / solar shutdown verification.' });

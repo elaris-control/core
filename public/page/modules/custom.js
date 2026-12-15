@@ -1,5 +1,5 @@
 // ── public/page/modules/custom.js ─────────────────────────────────────────
-// Custom Logic module renderer — uses shared W.* widgets.
+// Industrial Logic module renderer — uses shared W.* widgets.
 // ───────────────────────────────────────────────────────────────────────────
 
 (function(){
@@ -10,20 +10,15 @@
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
   function renderCustom(inst){
-    var statusData = {}, liveData = {};
-    try { statusData = api('/automation/'+MODULE_ID+'/'+inst.id+'/status'); } catch(e) {}
-    try { liveData = api('/automation/status/'+inst.id); } catch(e) {}
-
-    return Promise.all([statusData, liveData]).then(function(results){
-      var sData = results[0] || {};
-      var lData = results[1] || {};
+    return api('/automation/status/'+inst.id).then(function(lData){
+      lData = lData || {};
       var settings = lData.settings || {};
       var state = lData.state || {};
 
       var h = '';
       var statusLabel = state.status || 'Idle';
       var statusColor = state.output_on ? '#22d97a' : 'var(--muted2)';
-      h += W.cardHeader('Custom Logic', statusLabel, statusColor,
+      h += W.cardHeader('Industrial Logic', statusLabel, statusColor,
         state.last_reason || 'No activity', '');
 
       var chips = [];

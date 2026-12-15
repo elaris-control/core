@@ -155,7 +155,7 @@ const STAIRCASE_MODULE = {
   name: 'Staircase',
   icon: '💡',
   description: 'Multiple button inputs and optional PIR with common OFF timer for staircase/common-area lighting.',
-  color: '#f5c842',
+  color: '#ffd700',
   category: 'lighting',
   inputs: [
     { key: 'light_relay', label: 'Light Relay (DO)', type: 'relay', required: true, description: 'Primary staircase light output.' },

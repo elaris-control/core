@@ -82,7 +82,7 @@ function clearManual(instId) { manualState.delete(instId); }
 const SCHEDULED_MOTION_MODULE = {
   id: 'scheduled_motion',
   name: 'Scheduled + Motion',
-  icon: '\u{1F4A1}',
+  icon: '💡',
   description: 'Switch + schedule + PIR. Motion triggers only during schedule window.',
   color: '#ffd700',
   category: 'lighting',

@@ -10,13 +10,8 @@
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
   function renderHydronicManager(inst){
-    var statusData = {}, liveData = {};
-    try { statusData = api('/automation/'+MODULE_ID+'/'+inst.id+'/status'); } catch(e) {}
-    try { liveData = api('/automation/status/'+inst.id); } catch(e) {}
-
-    return Promise.all([statusData, liveData]).then(function(results){
-      var sData = results[0] || {};
-      var lData = results[1] || {};
+    return api('/automation/status/'+inst.id).then(function(lData){
+      lData = lData || {};
       var settings = lData.settings || {};
       var state = lData.state || {};
 

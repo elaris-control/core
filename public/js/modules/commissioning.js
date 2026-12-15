@@ -42,6 +42,14 @@ window.registerModule = function(id, def) {
       scheduled_light: 'Scheduled Light',
       motion_daylight: 'Motion + Daylight',
       scheduled_motion: 'Scheduled + Motion',
+      basic_thermostat: 'Basic Thermostat',
+      call_thermostat: 'Call Thermostat',
+      advanced_thermostat: 'Advanced Thermostat',
+      zoned_thermostat: 'Zoned Thermostat',
+      awning: 'Awning / Blind Control',
+      staircase: 'Staircase',
+      interlocked_switches: 'Interlocked Switches',
+      dimming_lighting: 'Dimming Lighting',
     };
     registerCommissioning(id, titleMap[id] || id, analyzeFn);
   }

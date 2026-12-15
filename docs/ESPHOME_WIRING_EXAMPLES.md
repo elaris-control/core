@@ -30,19 +30,19 @@ DS18B20 (TO-92 package, facing flat side, pins down left-to-right):
   Pin 1 (GND)  ─────────────────────────────── ESP32 GND
   Pin 2 (DATA) ────┬────────────────────────── ESP32 GPIO4
                    │
-                   └── 4.7kΩ resistor ──────── ESP32 3.3V (VCC)
+                   └── 4.7k ohm resistor ──────── ESP32 3.3V (VCC)
   Pin 3 (VCC)  ─────────────────────────────── ESP32 3.3V (VCC)
 
 Parasite power mode (2-wire):
   Pin 1 (GND)  ─────────────────────────────── ESP32 GND
   Pin 2+3 (DATA+VCC shorted) ──┬───────────── ESP32 GPIO4
                                │
-                               └── 4.7kΩ resistor ── ESP32 3.3V
+                               └── 4.7k ohm resistor ── ESP32 3.3V
 ```
 
 **Notes:**
-- The 4.7kΩ pull-up resistor is **required** between DATA and VCC
-- For cable runs >3m, use 3.3kΩ pull-up
+- The 4.7k ohm pull-up resistor is **required** between DATA and VCC
+- For cable runs >3m, use 3.3k ohm pull-up
 - GPIO4 is common but any GPIO works (avoid GPIO6-11 on ESP32 — flash pins)
 
 ### ESPHome YAML
@@ -136,15 +136,15 @@ Same as single sensor, but all sensors share the same DATA line:
   Sensor 2 Pin 3 (VCC) ───┼──┼──┼──────────────── ESP32 3.3V
   Sensor 3 Pin 3 (VCC) ───┘  │  │
                              │  │
-  DATA line ─────────────────┴──┼── 4.7kΩ resistor ── ESP32 3.3V
+  DATA line ─────────────────┴──┼── 4.7k ohm resistor ── ESP32 3.3V
                                 │
   (Only ONE pull-up resistor for the entire bus, placed near the ESP32)
 ```
 
 **Notes:**
 - All sensors share the same 3 wires (parallel connection)
-- Only **one** 4.7kΩ pull-up resistor needed for the entire bus
-- Max ~10 sensors per bus reliably; beyond that, consider lower pull-up (2.2kΩ)
+- Only **one** 4.7k ohm pull-up resistor needed for the entire bus
+- Max ~10 sensors per bus reliably; beyond that, consider lower pull-up (2.2k ohm)
 - Each sensor has a unique 64-bit ROM address burned in at factory
 
 ### ESPHome YAML
@@ -248,9 +248,9 @@ GPIO21  ────── SDA          SDA ──┼── SDA (shared bus)
 GPIO22  ────── SCL          SCL ──┼── SCL (shared bus)
                                 ┌─┘
                                 │
-3.3V ─── 4.7kΩ ─────────────────┤ (SDA pull-up)
+3.3V ─── 4.7k ohm ─────────────────┤ (SDA pull-up)
                                 │
-3.3V ─── 4.7kΩ ─────────────────┤ (SCL pull-up)
+3.3V ─── 4.7k ohm ─────────────────┤ (SCL pull-up)
 
 I2C Addresses:
   BME280:  0x76 (default) or 0x77 (SDO tied to VCC)
@@ -259,7 +259,7 @@ I2C Addresses:
 
 **Notes:**
 - I2C requires pull-up resistors on **both** SDA and SCL lines
-- 4.7kΩ is standard for short runs (<30cm); use 2.2kΩ for longer runs or many devices
+- 4.7k ohm is standard for short runs (<30cm); use 2.2k ohm for longer runs or many devices
 - Each device has a unique I2C address — check datasheets
 - ESP32 default I2C pins: GPIO21 (SDA), GPIO22 (SCL) — but any GPIO works
 - KinCony boards often use dedicated I2C buses defined in board profiles
@@ -378,9 +378,9 @@ ESP32 GND ────────────────────── 0-1
 Note: ESP32 DAC outputs 0-3.3V natively.
 For true 0-10V, use an op-amp circuit:
 
-  GPIO25 ──── 10kΩ ────┬─── Op-amp (+) ──── 0-10V output
+  GPIO25 ──── 10k ohm ────┬─── Op-amp (+) ──── 0-10V output
                        │
-                       └─── 10kΩ ──── GND
+                       └─── 10k ohm ──── GND
                        
   Op-amp configured as non-inverting amplifier with gain of ~3.03
   (3.3V * 3.03 ≈ 10V)
@@ -492,7 +492,7 @@ Voltage Divider Circuit:
 ESP32 3.3V ──────────────────────┐
                                  │
                               ┌──┴──┐
-                              │     │  10kΩ reference resistor (1% tolerance)
+                              │     │  10k ohm reference resistor (1% tolerance)
                               │     │  (R_ref — known, fixed value)
                               │     │
                               └──┬──┘
@@ -500,7 +500,7 @@ ESP32 3.3V ──────────────────────┐
                                  ├─────────── ESP32 ADC Pin (GPIO34)
                                  │
                               ┌──┴──┐
-                              │     │  NTC Thermistor (e.g., 10kΩ @ 25°C)
+                              │     │  NTC Thermistor (e.g., 10k ohm @ 25°C)
                               │     │  (R_ntc — varies with temperature)
                               │     │
                               └──┬──┘
@@ -509,12 +509,12 @@ ESP32 GND ───────────────────────�
 
 V_out = 3.3V * R_ntc / (R_ref + R_ntc)
 
-At 25°C: R_ntc = 10kΩ, V_out = 3.3V * 10k/(10k+10k) = 1.65V
+At 25°C: R_ntc = 10k ohm, V_out = 3.3V * 10k/(10k+10k) = 1.65V
 ```
 
 **Notes:**
 - Use a **1% tolerance** reference resistor for accuracy
-- NTC thermistor specs needed: resistance at 25°C (e.g., 10kΩ), B-constant (e.g., 3950)
+- NTC thermistor specs needed: resistance at 25°C (e.g., 10k ohm), B-constant (e.g., 3950)
 - ESP32 ADC pins: GPIO32-GPIO39 (ADC1, preferred), GPIO0, GPIO2, GPIO4, GPIO12-GPIO15 (ADC2 — conflicts with WiFi)
 - For best accuracy, calibrate with known temperatures (ice water = 0°C, boiling water = 100°C)
 - Add a 100nF capacitor between ADC pin and GND for noise filtering
@@ -631,8 +631,8 @@ Non-Invasive AC Current Measurement Circuit:
      └──────┬───────────────────┬───┘
             │                   │
          ┌──┴──┐             ┌──┴──┐
-         │     │ Burden      │     │ 10kΩ
-         │     │ Resistor    │     │ 10kΩ
+         │     │ Burden      │     │ 10k ohm
+         │     │ Resistor    │     │ 10k ohm
          │     │             │     │ voltage divider
          │     │             │     │ (bias to 1.65V)
          └──┬──┘             └──┬──┘
@@ -659,8 +659,8 @@ Simplified (CT clamp module with built-in burden + bias):
 
 **Notes:**
 - The SCT-013-030 outputs 1V at 30A (has built-in burden resistor)
-- For SCT-013-000 (no burden), add an external burden resistor (e.g., 33Ω for 30A)
-- The voltage divider (two 10kΩ resistors) biases the AC signal to ~1.65V midpoint
+- For SCT-013-000 (no burden), add an external burden resistor (e.g., 33 ohm for 30A)
+- The voltage divider (two 10k ohm resistors) biases the AC signal to ~1.65V midpoint
 - A 10µF capacitor smooths the bias voltage
 - **WARNING**: Mains voltage is dangerous. The CT clamp is non-invasive but the circuit connects to the ESP32
 
@@ -1074,7 +1074,7 @@ YF-S201 Pinout (3 wires: Red, Black, Yellow):
   Black  (GND)   ─── ESP32 GND
   Yellow (Pulse) ──┬──────── ESP32 GPIO (e.g., GPIO32)
                    │
-                   └── 10kΩ pull-up resistor ── ESP32 3.3V
+                   └── 10k ohm pull-up resistor ── ESP32 3.3V
 
   ┌──────────────────────────────────────────┐
   │  YF-S201                                 │
@@ -1097,7 +1097,7 @@ YF-S201 Specifications:
 ```
 
 **Notes:**
-- The pulse output is **open-collector** — requires a pull-up resistor (10kΩ to 3.3V)
+- The pulse output is **open-collector** — requires a pull-up resistor (10k ohm to 3.3V)
 - The YF-S201 generates ~450 pulses per minute per L/min of flow
 - Formula: `Flow (L/min) = Pulse frequency (Hz) / 7.5` or `Pulses per minute / 450`
 - Install with correct flow direction (arrow on sensor body)
@@ -1142,7 +1142,7 @@ sensor:
       number: GPIO32
       mode:
         input: true
-        pullup: true  # Internal pull-up (external 10kΩ recommended for reliability)
+        pullup: true  # Internal pull-up (external 10k ohm recommended for reliability)
     name: "Water Flow Rate"
     id: water_flow_rate
     unit_of_measurement: "L/min"
@@ -1193,7 +1193,7 @@ sensor:
   - YF-B5: ÷ 330
   - Generic: `pulses_per_liter / 60` for Hz → L/min
 - Elaris peripheral injection supports `pulse_counter` with `scale: yfs201` which auto-generates the correct filter
-- The internal `pullup: true` works but an external 10kΩ pull-up is more reliable for long cable runs
+- The internal `pullup: true` works but an external 10k ohm pull-up is more reliable for long cable runs
 - For Elaris MQTT mapping: flow rate goes to `elaris/<device>/tele/water_flow_rate`, total to `elaris/<device>/tele/water_total`
 
 ---

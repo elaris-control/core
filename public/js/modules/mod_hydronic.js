@@ -150,6 +150,10 @@ function renderHydronicSummary(inst, settings, liveWrap) {
   return html;
 }
 
+function analyzeHydronicManagerMappings(currentMappings = {}) {
+  return analyzeHydronicMappings(currentMappings);
+}
+
 registerModule('hydronic_manager', {
   hasAuto: false,
   summaryBoxId: 'hydronicCommissioningSummary',

@@ -1,4 +1,6 @@
 // src/modules/dimming_lighting.js
+// Dimming Lighting module — MODULE definition + engine handler + API routes
+
 const {
   dimmingLightingHandler,
   DIMMING_LIGHTING_MODULE,

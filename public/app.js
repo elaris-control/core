@@ -734,7 +734,7 @@ function summarizeInstanceLive(inst, live){
   if(moduleId==='solar'){
     const solar=extractLiveNumber(live,['tempSolar','temp_solar']);
     const boiler=extractLiveNumber(live,['tempBoiler','temp_boiler']);
-    if(solar!=null && boiler!=null) return { text:'Solar Δ '+(solar-boiler).toFixed(1)+'°', tone:'info', metric:solar, metricLabel:'Collector temp', badgeLabel:'Solar Δ' };
+    if(solar!=null && boiler!=null) return { text:'Solar dT '+(solar-boiler).toFixed(1)+'°', tone:'info', metric:solar, metricLabel:'Collector temp', badgeLabel:'Solar dT' };
   }
   if(moduleId==='energy'){
     const power=extractLiveNumber(vals,['power_now','power','grid_power']);

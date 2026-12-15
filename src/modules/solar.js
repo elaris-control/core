@@ -1,5 +1,5 @@
 // src/modules/solar.js
-// Solar module — MODULE definition + engine handler + API routes
+// Solar System module — MODULE definition + engine handler + API routes
 
 let solarEngineHandler;
 try { ({ solarEngineHandler } = require('../automation/solar_v2')); } catch (_) {}
@@ -66,7 +66,7 @@ const MODULE = {
       help: "Maximum speed increase per second when ramping up. Limits mechanical stress on the pump at start-up." },
     { group: "inverter", key: "ramp_down_pct_s",  label: "Ramp down rate",        type: "number",  unit: "%/s",step: 1,    default: 10,
       help: "Maximum speed decrease per second when ramping down. A faster ramp-down is acceptable for stopping." },
-    { group: "inverter", key: "ema_alpha",         label: "DT filter (EMA α)",    type: "number",  unit: "",   step: 0.05, default: 0.25,
+    { group: "inverter", key: "ema_alpha",         label: "DT filter (EMA alpha)",    type: "number",  unit: "",   step: 0.05, default: 0.25,
       help: "Exponential moving average smoothing factor for the DT signal (0.0–1.0). Lower = smoother but slower response. Higher = faster but noisier. 0.25 is a good starting point." },
     { group: "inverter", key: "map_gain",          label: "Mapping gain (no-PI)", type: "number",  unit: "",   step: 0.5,  default: 6,
       help: "Proportional gain for simple DT-to-speed mapping when PI controller is disabled. Speed = (DT / dt_target) × gain × 50%." },

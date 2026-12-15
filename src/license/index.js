@@ -24,7 +24,7 @@ function loadLicense() {
     const raw = fs.readFileSync(LICENSE_PATH, "utf8");
     const obj = JSON.parse(raw);
 
-    // DEV MODE: αν δεν υπάρχει signature, το δεχόμαστε
+    // DEV MODE: accept the license when no signature is present
     if (!obj.signature) {
       console.warn("[LICENSE] DEV MODE (no signature) → accepted");
       license = obj;
@@ -32,8 +32,8 @@ function loadLicense() {
       return true;
     }
 
-    // PROD: εδώ θα βάλεις verifySignature/controllerFingerprint αν θέλεις.
-    // Για τώρα κρατάμε απλά reject αν υπάρχει signature αλλά δεν κάνουμε verify.
+    // PROD: add verifySignature/controllerFingerprint here when needed.
+    // For now, reject when a signature is present but verification is not implemented.
     console.warn("[LICENSE] signature present but verify not implemented → rejected");
     license = null;
     return false;

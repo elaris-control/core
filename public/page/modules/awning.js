@@ -31,7 +31,7 @@
       var isOn = values.relay_open === 'ON' || values.relay_close === 'ON' || state.output_on;
       var statusLabel = state.status || 'Idle';
       var statusColor = isOn ? '#22d97a' : 'var(--muted2)';
-      h += W.cardHeader('Awning', statusLabel, statusColor,
+      h += W.cardHeader('Awning / Blind Control', statusLabel, statusColor,
         state.last_reason || 'No activity', '');
 
       var chips = [];

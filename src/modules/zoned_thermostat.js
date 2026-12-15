@@ -1,3 +1,6 @@
+// src/modules/zoned_thermostat.js
+// Zoned Thermostat module — MODULE definition + engine handler + API routes
+
 const { ZONED_THERMOSTAT_MODULE, zonedThermostatHandler, setManual, clearManual, setZoneManual, clearZoneManual } = require('../automation/zoned_thermostat');
 const { MAX_ZONES, applySetpointDelta } = require('../automation/helpers/thermostat_common');
 

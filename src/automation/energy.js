@@ -26,7 +26,7 @@ const ENERGY_MODULE = {
   icon:        '⚡',
   description: 'Track real-time power (W), accumulated kWh, cost, CO₂ footprint and peak power. Supports multi-tariff, solar export, 3-phase monitoring, budget alerts and week-over-week comparison.',
   color:       '#f59e0b',
-  category:    'hydraulic',
+  category:    'energy',
 
   inputs: [
     { key: 'power_w',   label: 'Power Meter (W)', type: 'sensor', required: true,

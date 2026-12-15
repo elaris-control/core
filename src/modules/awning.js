@@ -1,5 +1,5 @@
 // src/modules/awning.js
-// Awning module — MODULE definition + engine handler + API routes
+// Awning / Blind Control module — MODULE definition + engine handler + API routes
 
 const { awningHandler, AWNING_MODULE } = require('../automation/awning');
 

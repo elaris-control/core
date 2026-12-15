@@ -246,7 +246,7 @@ Automatic awning/blind control. Safety retraction on wind or rain, deployment fo
 **ID:** `solar_v2` | **Icon:** ☀️ | **Category:** solar
 
 ### Description
-Solar thermal system with differential temperature (ΔT) control, variable-speed inverter pump, electric boiler backup, overheat protection, legionella cycle, anti-freeze pump protection, and collector stagnation detection.
+Solar thermal system with differential temperature (dT) control, variable-speed inverter pump, electric boiler backup, overheat protection, legionella cycle, anti-freeze pump protection, and collector stagnation detection.
 
 ### Inputs / Outputs
 
@@ -263,8 +263,8 @@ Solar thermal system with differential temperature (ΔT) control, variable-speed
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `dt_on` | 8 | Pump start ΔT (°C) |
-| `dt_off` | 3 | Pump stop ΔT (°C) |
+| `dt_on` | 8 | Pump start dT (°C) |
+| `dt_off` | 3 | Pump stop dT (°C) |
 | `max_boiler_temp` | 85 | Boiler safety cutoff (°C) |
 | `min_solar_temp` | 40 | Minimum collector temp to start pump |
 | `pump_min_on_s` | 60 | Minimum ON time |
@@ -276,7 +276,7 @@ Solar thermal system with differential temperature (ΔT) control, variable-speed
 | Key | Default | Description |
 |-----|---------|-------------|
 | `profile` | `basic` | `basic` / `inverter_dt` |
-| `dt_target` | 10 | Target ΔT for PI control |
+| `dt_target` | 10 | Target dT for PI control |
 | `min_speed` | 25 | Minimum pump speed % |
 | `max_speed` | 100 | Maximum pump speed % |
 | `kp` / `ki` | 2.0 / 0.05 | PI gains |
@@ -599,7 +599,7 @@ Hydronic heating and cooling management: boiler / heat pump, mixing valve with P
 
 ## 10. Energy Monitor
 
-**ID:** `energy` | **Icon:** ⚡ | **Category:** hydraulic | **Color:** #f59e0b
+**ID:** `energy` | **Icon:** ⚡ | **Category:** energy | **Color:** #f59e0b
 
 ### Description
 Power consumption monitoring. Accumulates kWh (daily / monthly / total), tracks cost, peak power, CO₂ footprint, solar export revenue, and sends alerts. Supports time-of-use tariffs, 3-phase monitoring, monthly budget alerts, and daily history for week-over-week comparison.
@@ -669,7 +669,7 @@ Power consumption monitoring. Accumulates kWh (daily / monthly / total), tracks 
 
 ## 11. Load Shifter
 
-**ID:** `load_shifter` | **Icon:** ⚡ | **Category:** hydraulic | **Color:** #f59e0b
+**ID:** `load_shifter` | **Icon:** ⚡ | **Category:** energy | **Color:** #f59e0b
 
 ### Description
 Prevents fuse overload by shedding non-critical loads in priority order when power exceeds a threshold. Supports per-load protection schedules, soft shedding (grace period before cut), optional grid signal integration, and smart staged restoration.
@@ -728,7 +728,7 @@ Prevents fuse overload by shedding non-critical loads in priority order when pow
 
 ## 12. Maintenance Tracker
 
-**ID:** `maintenance` | **Icon:** 🔧 | **Category:** hydraulic | **Color:** #94a3b8
+**ID:** `maintenance` | **Icon:** 🔧 | **Category:** energy | **Color:** #94a3b8
 
 ### Description
 Tracks operating hours and start counts for pumps, boilers, AC units, and generators. Minor and major service intervals, service log with notes and parts, predictive next-service-date estimate, and "Service Done" reset from the UI.
@@ -869,7 +869,7 @@ The most powerful module. Nested AND/OR logic groups, interlocks, feedback proof
 | Type | Parameters | Description |
 |------|-----------|-------------|
 | `sensor_value` | io_id, operator, value | Compare sensor to a fixed value |
-| `sensor_vs_sensor` | io_a, io_b, operator, offset | Differential between two sensors (ΔT) |
+| `sensor_vs_sensor` | io_a, io_b, operator, offset | Differential between two sensors (dT) |
 | `io_state` | io_id, equals | DI/relay equals ON/OFF |
 | `time` | after, before (HH:MM) | Time window |
 | `day` | days[] | Days of the week |

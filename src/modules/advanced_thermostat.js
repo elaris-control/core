@@ -1,5 +1,5 @@
-// src/modules/thermostat.js
-// Thermostat module — MODULE definition + engine handler + API routes
+// src/modules/advanced_thermostat.js
+// Advanced Thermostat module — MODULE definition + engine handler + API routes
 
 const { thermostatHandler, THERMOSTAT_MODULE, setManual, clearManual, setZoneManual, clearZoneManual } = require('../automation/advanced_thermostat');
 const { MAX_ZONES, applySetpointDelta } = require('../automation/helpers/thermostat_common');

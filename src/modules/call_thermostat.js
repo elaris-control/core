@@ -1,3 +1,6 @@
+// src/modules/call_thermostat.js
+// Call Thermostat module — MODULE definition + engine handler + API routes
+
 const { CALL_THERMOSTAT_MODULE, callThermostatHandler, setManual, clearManual } = require('../automation/call_thermostat');
 
 const MODULE  = CALL_THERMOSTAT_MODULE;

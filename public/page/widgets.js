@@ -18,21 +18,24 @@
    * Card header: module label, big value, subtitle, action buttons.
    * This is the TOP section of every module card.
    *
-   * @param {object} opts
-   *   opts.label       — string, e.g. "Lighting", "Thermostat"
-   *   opts.value       — string, e.g. "ON", "23.5°", "42%"
-   *   opts.valueColor  — css color for the big value
-   *   opts.subtitle    — string, e.g. "Auto • Within hysteresis band"
-   *   opts.actions     — array of { label, color, bg, border, onclick }
+   * Supports both call styles used across the module renderers:
+   *   cardHeader({ label, value, valueColor, subtitle, actions, actionsHtml })
+   *   cardHeader(label, value, valueColor, subtitle, actionsHtml)
    */
-  function cardHeader(opts){
+  function cardHeader(opts, value, valueColor, subtitle, actionsHtml){
+    if(typeof opts === 'string'){
+      opts = { label: opts, value: value, valueColor: valueColor, subtitle: subtitle, actionsHtml: actionsHtml };
+    }
+    opts = opts || {};
     var h = '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">';
     h += '<div>';
     h += '<div style="font-size:11px;color:var(--muted2);font-weight:800;letter-spacing:.04em;text-transform:uppercase">'+escHtml(opts.label)+'</div>';
     h += '<div style="margin-top:3px;font-size:24px;font-weight:900;color:'+(opts.valueColor||'var(--text)')+'">'+escHtml(opts.value)+'</div>';
     if(opts.subtitle) h += '<div style="font-size:11px;color:var(--muted2);margin-top:2px">'+escHtml(opts.subtitle.length>42?(opts.subtitle.slice(0,42)+'…'):opts.subtitle)+'</div>';
     h += '</div>';
-    if(opts.actions && opts.actions.length){
+    if(opts.actionsHtml){
+      h += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">'+opts.actionsHtml+'</div>';
+    } else if(Array.isArray(opts.actions) && opts.actions.length){
       h += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">';
       opts.actions.forEach(function(a){
         h += '<button onclick="'+a.onclick+'" style="padding:9px 14px;border-radius:10px;border:1px solid '+(a.border||'var(--line2)')+';background:'+(a.bg||'rgba(255,255,255,.05)')+';color:'+(a.color||'var(--text)')+';font-size:12px;font-weight:800;cursor:pointer">'+escHtml(a.label)+'</button>';

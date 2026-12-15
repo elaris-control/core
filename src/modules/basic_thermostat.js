@@ -1,3 +1,6 @@
+// src/modules/basic_thermostat.js
+// Basic Thermostat module — MODULE definition + engine handler + API routes
+
 const { BASIC_THERMOSTAT_MODULE, basicThermostatHandler, setManual, clearManual } = require('../automation/basic_thermostat');
 
 const MODULE  = BASIC_THERMOSTAT_MODULE;

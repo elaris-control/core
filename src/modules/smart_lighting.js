@@ -1,5 +1,5 @@
 // src/modules/smart_lighting.js
-// Smart Lighting v2 — Scenarios + Adaptive Brightness + Follow-Me + Sunrise/Sleep
+// Smart Lighting module — MODULE definition + engine handler + API routes
 
 const { smartLightingHandler, SMART_LIGHTING_MODULE, activeScenario: slActiveScenario } = require('../automation/smart_lighting');
 

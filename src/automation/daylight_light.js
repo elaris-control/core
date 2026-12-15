@@ -49,8 +49,8 @@ function clearManual(instId) { manualState.delete(instId); }
 
 const DAYLIGHT_LIGHT_MODULE = {
   id: 'daylight_light',
-  name: 'Dusk Light',
-  icon: '\u{1F4A1}',
+  name: 'Daylight Light',
+  icon: '💡',
   description: 'Switch + lux sensor. Light turns ON only when dark enough.',
   color: '#ffd700',
   category: 'lighting',

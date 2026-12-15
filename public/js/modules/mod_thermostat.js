@@ -162,6 +162,14 @@ function updateThermostatCommissioningSummary(currentMappings=null) {
   box.innerHTML = renderThermostatCommissioningSummary(mappings);
 }
 
+function analyzeAdvancedThermostatMappings(currentMappings = {}) {
+  return analyzeThermostatMappings(currentMappings);
+}
+
+function analyzeZonedThermostatMappings(currentMappings = {}) {
+  return analyzeThermostatMappings(currentMappings);
+}
+
 registerModule('advanced_thermostat', {
   hasAuto: true,
   showAllOptionalInputsInEdit: true,
