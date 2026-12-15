@@ -75,7 +75,7 @@ describe('ESPHome generator / overrides', () => {
     } });
     expect(yaml).toContain('name: "sht3x_temp"');
     expect(yaml).toContain('name: "sht3x_hum"');
-    expect(yaml).toContain('topic: "elaris/sensor-node/tele/sht3x_hum"');
+    expect(yaml).toContain('topic: "elaris/sensor_node/tele/sht3x_hum"');
     expect(yaml).toContain('"key":"sht3x_hum"');
     expect(yaml).not.toContain('sht3x_temp_hum');
   });
