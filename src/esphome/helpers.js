@@ -11,6 +11,7 @@ const { normalizePayload, safeName, sha256, parseGpio, toGpioLabel, normalizeInt
 const { validateConfig } = require('./validator');
 const { generateYAML } = require('./generator');
 const { resolvePeripheralSelection, findBoardPort } = require('./board_port_registry');
+const { renameDevice } = require('./device_identity');
 
 // ── GPIO constants ────────────────────────────────────────────────────────────
 const COMMON_ESP32_GPIO_PINS = [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39];
@@ -751,6 +752,11 @@ function persistInstallState(db, { payload, profile, validation, yaml, yamlPath,
     const nameChanged = String(existing?.name || '').trim().toLowerCase() !== canonicalName.toLowerCase();
     const topicChanged = String(existing?.mqtt_topic_root || '').trim().toLowerCase() !== mqttRoot.toLowerCase();
     const resetLastSeen = !!(nameChanged || topicChanged);
+    // A rename is the same hardware: move io / pending / state / events / site
+    // rows to the new device_id so nothing is orphaned (and later purged).
+    if (nameChanged && existing?.name) {
+      try { renameDevice(db, existing.name, canonicalName); } catch (_) {}
+    }
     db.prepare(`UPDATE esphome_devices SET name=?, friendly_name=?, board_profile_id=?, chip=?, framework=?, transport=?, network_mode=?, status=?, serial_port=?, ip_address=COALESCE(?, ip_address), hostname=?, mqtt_topic_root=?, yaml_path=?, yaml_hash=?, last_validation_json=?, integration_key=?, ownership_mode=?, config_source=?, read_only=?, last_seen_at=?, updated_at=?, deleted_at=NULL, deleted_reason=NULL WHERE id=?`).run(
       canonicalName,
       payload.device_name || canonicalName, profile.id, profile.platform,

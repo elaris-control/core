@@ -33,7 +33,8 @@ function initEntitiesRoutes({ dbApi, requireEngineerAccess }) {
   // ── Pending IO ────────────────────────────────────────────────────────
   router.get('/pending-io', requireEngineerAccess, (req, res) => {
     try {
-      if (typeof dbApi.purgeOrphanEspHomeArtifacts === 'function') dbApi.purgeOrphanEspHomeArtifacts();
+      // Read-only: canonicalise rows for display. Purging orphans is a maintenance
+      // action (device delete / identity merge), never part of a GET.
       if (typeof dbApi.normalizePendingRowsForDevice === 'function') {
         const ids = dbApi.db.prepare(`SELECT DISTINCT device_id FROM pending_io ORDER BY device_id`).all().map(r => String(r.device_id || '').trim()).filter(Boolean);
         for (const id of ids) dbApi.normalizePendingRowsForDevice(id);
@@ -59,7 +60,19 @@ function initEntitiesRoutes({ dbApi, requireEngineerAccess }) {
       const enriched = pending.map((row) => {
         const meta = yamlMetaByDevice.get(String(row.device_id || '').trim());
         const ent = meta?.entities?.get(String(row.key || '').trim()) || null;
-        return Object.assign({}, row, ent ? {
+
+        // Suggested IO type for the approve UI: discovery metadata wins, then the
+        // group default (state = controllable output, tele = reading).
+        let suggestedType = null;
+        try {
+          const cfg = row.ha_config ? JSON.parse(row.ha_config) : null;
+          suggestedType = cfg?._elaris?.io_type || null;
+        } catch (_) {}
+        if (!suggestedType) {
+          suggestedType = String(row.group_name || '').toLowerCase() === 'state' ? 'relay' : 'sensor';
+        }
+
+        return Object.assign({}, row, { suggested_type: suggestedType }, ent ? {
           source: ent.source || null,
           port_id: ent.port_id || null,
           bus_id: ent.bus_id || null,

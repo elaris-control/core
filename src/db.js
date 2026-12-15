@@ -4,7 +4,9 @@ const { getDBPath, ensureDirForFile } = require("./paths");
 const { getProfile } = require("./esphome/board_profiles");
 const { ensureProfileCatalogTables, seedProfileCatalog, getCatalogProfile } = require("./esphome/profile_registry");
 const { findBoardPort } = require("./esphome/board_port_registry");
-const { HA_SUPPORTED_COMPONENTS, HA_COMPONENT_GROUP, HA_COMPONENT_TYPE } = require("./mqtt_topics");
+const { HA_COMPONENT_TYPE } = require("./mqtt_topics");
+const { parseHaDiscoveryMessage, mergeHaStateTopics, parseHaConfig } = require("./integrations/discovery/ha_discovery");
+const { isMacAddress, normalizeMac, renameDeviceIdRows, renameDevice, setAliasRow } = require("./esphome/device_identity");
 
 function initDB(dbPath) {
   if (!dbPath) dbPath = getDBPath();
@@ -481,6 +483,26 @@ db.exec(`
     }
   });
 
+  applyMigration("device_aliases_v1", () => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS device_aliases (
+        alias TEXT PRIMARY KEY,
+        device_id TEXT NOT NULL,
+        kind TEXT,
+        created_ts INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_device_aliases_device ON device_aliases(device_id);
+    `);
+    // Seed MAC aliases for cards that already know their MAC.
+    const rows = db.prepare(`SELECT name, mac_address FROM esphome_devices WHERE COALESCE(mac_address,'') <> ''`).all();
+    const ins = db.prepare(`INSERT OR IGNORE INTO device_aliases(alias, device_id, kind, created_ts) VALUES(?,?,?,?)`);
+    for (const row of rows) {
+      const mac = normalizeMac(row.mac_address);
+      const name = String(row.name || '').trim();
+      if (mac && name) ins.run(mac, name, 'mac', Date.now());
+    }
+  });
+
   // Ensure default site exists
   db.prepare(`INSERT OR IGNORE INTO sites(name, created_ts) VALUES(?, ?)`).run("ELARIS Home", Date.now());
 
@@ -531,14 +553,15 @@ db.exec(`
     VALUES (@device_id, @key, @group_name, @source, @ts, @ts, @last_value)
     ON CONFLICT(device_id, group_name, key) DO UPDATE SET last_seen=excluded.last_seen, last_value=excluded.last_value, source=COALESCE(excluded.source, pending_io.source)
   `);
-  const upsertPendingIOWithSite = db.prepare(`
-    INSERT INTO pending_io (device_id, key, group_name, first_seen, last_seen, last_value, site_id)
-    VALUES (@device_id, @key, @group_name, @first_seen, @last_seen, @last_value, @site_id)
-    ON CONFLICT(device_id, group_name, key) DO UPDATE SET
-      first_seen=MIN(pending_io.first_seen, excluded.first_seen),
-      last_seen=MAX(pending_io.last_seen, excluded.last_seen),
-      last_value=COALESCE(excluded.last_value, pending_io.last_value),
-      site_id=COALESCE(excluded.site_id, pending_io.site_id)
+  // Full pending row (keeps discovery metadata). Used by normalizePendingRowsForDevice so
+  // canonicalisation never drops command_topic / state_topic / ha_* columns.
+  const insertPendingRowFull = db.prepare(`
+    INSERT INTO pending_io
+      (device_id, key, group_name, source, first_seen, last_seen, last_value, site_id,
+       command_topic, state_topic, ha_component, ha_config, ha_discovery_topic)
+    VALUES
+      (@device_id, @key, @group_name, @source, @first_seen, @last_seen, @last_value, @site_id,
+       @command_topic, @state_topic, @ha_component, @ha_config, @ha_discovery_topic)
   `);
   const hideBlockedIO = db.prepare(`UPDATE blocked_io SET hidden=1 WHERE device_id=? AND group_name=? AND key=?`);
 
@@ -700,15 +723,30 @@ db.exec(`
           last_seen: lastSeen,
           last_value: row.last_value == null ? null : String(row.last_value),
           site_id: siteId,
+          source: row.source ?? null,
+          command_topic: row.command_topic ?? null,
+          state_topic: row.state_topic ?? null,
+          ha_component: row.ha_component ?? null,
+          ha_config: row.ha_config ?? null,
+          ha_discovery_topic: row.ha_discovery_topic ?? null,
         });
         continue;
       }
+      // Merge duplicates at the same canonical (device, group, key) position.
+      // Rows are ordered newest-first, so the first row wins conflicts and older
+      // rows only fill gaps — discovery metadata must never be erased.
       current.first_seen = Math.min(current.first_seen, firstSeen);
-      if (lastSeen >= current.last_seen) {
-        current.last_seen = lastSeen;
-        current.last_value = row.last_value == null ? current.last_value : String(row.last_value);
+      const incomingIsNewer = lastSeen > current.last_seen;
+      current.last_seen = Math.max(current.last_seen, lastSeen);
+      if (incomingIsNewer && row.last_value != null) {
+        current.last_value = String(row.last_value);
+      } else if (current.last_value == null && row.last_value != null) {
+        current.last_value = String(row.last_value);
       }
       if (current.site_id == null && siteId != null) current.site_id = siteId;
+      for (const column of ['source', 'command_topic', 'state_topic', 'ha_component', 'ha_config', 'ha_discovery_topic']) {
+        if (current[column] == null && row[column] != null) current[column] = row[column];
+      }
     }
 
     // If both state::key and tele::key exist for the same key, drop the tele entry
@@ -725,7 +763,7 @@ db.exec(`
       db.prepare(`DELETE FROM pending_io WHERE device_id=?`).run(id);
       for (const row of aggregated.values()) {
         if (isApprovedIO.get(id, row.group_name, row.key)) continue;
-        upsertPendingIOWithSite.run(row);
+        insertPendingRowFull.run(row);
       }
     })();
 
@@ -736,8 +774,13 @@ db.exec(`
     const row = db.prepare(`SELECT * FROM pending_io WHERE id=?`).get(pending_id);
     if (!row) return { ok: false, error: 'not_found' };
     const ts = Date.now();
-    // If type not explicitly provided, derive it: HA component type mapping first, then 'sensor'
-    const resolvedType = type || (row.ha_component && HA_COMPONENT_TYPE[row.ha_component]) || 'sensor';
+    // If type not explicitly provided, prefer the facet type recorded at discovery time,
+    // then the HA component mapping, then 'sensor'.
+    const rowCfg = parseHaConfig(row.ha_config);
+    const facetType = rowCfg && rowCfg._elaris && rowCfg._elaris.io_type
+      ? String(rowCfg._elaris.io_type).trim()
+      : null;
+    const resolvedType = type || facetType || (row.ha_component && HA_COMPONENT_TYPE[row.ha_component]) || 'sensor';
     const info = db.prepare(`
       INSERT INTO io (device_id, key, group_name, type, name, zone_id, created_ts, hw_type, kind, unit, source, port_id, bus_id, board_profile_id, command_topic, state_topic, ha_config, ha_discovery_topic)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -756,24 +799,25 @@ db.exec(`
   }
 
   function noteDeviceAndMaybePendingIO({ deviceId, group, key, value, ts, retained, allowRetained = false, source = null, boardProfileId = null }) {
-  if (retained && !allowRetained) return { ok: false, reason: 'retained_ignored' };
+  if (retained && !allowRetained) return { ok: false, reason: 'retained_ignored', deviceId: resolveDeviceId(deviceId) };
 
   const rawGroup = String(group || '').trim().toLowerCase();
-  if (rawGroup === 'cmnd') return { ok: false, reason: 'command_topic_ignored' };
+  if (rawGroup === 'cmnd') return { ok: false, reason: 'command_topic_ignored', deviceId: resolveDeviceId(deviceId) };
 
+  deviceId = resolveDeviceId(deviceId);
   const canonical = canonicalizePendingIdentity({ deviceId, group, key, source, boardProfileId });
   const finalGroup = canonical.group_name;
   const finalKey = canonical.key;
 
-  if (isApprovedIO.get(deviceId, finalGroup, finalKey)) return { ok: false, reason: 'already_approved' };
+  if (isApprovedIO.get(deviceId, finalGroup, finalKey)) return { ok: false, reason: 'already_approved', deviceId };
   if (canonical.port_id && findApprovedIOByPath.get(deviceId, canonical.port_id, canonical.source || canonical.port_id, canonical.port_id)) {
-    return { ok: false, reason: 'already_approved' };
+    return { ok: false, reason: 'already_approved', deviceId };
   }
-  if (isBlockedIO.get(deviceId, finalGroup, finalKey)) return { ok: false, reason: 'blocked' };
+  if (isBlockedIO.get(deviceId, finalGroup, finalKey)) return { ok: false, reason: 'blocked', deviceId };
 
   upsertPendingIO.run({ device_id: deviceId, key: finalKey, group_name: finalGroup, source: canonical.source || null, ts, last_value: value });
   normalizePendingRowsForDevice(deviceId);
-  return { ok: true, reason: 'pending_upserted', canonical };
+  return { ok: true, reason: 'pending_upserted', canonical, deviceId };
 }
 
   const markAllIoStale  = db.prepare(`UPDATE io SET stale=1 WHERE device_id=?`);
@@ -783,6 +827,7 @@ db.exec(`
   const deleteModMapById = db.prepare(`DELETE FROM module_mappings WHERE io_id=?`);
 
   function noteDeviceConfig({ deviceId, config, ts, retained }) {
+    deviceId = resolveDeviceId(deviceId);
     if (!config || !deviceId) return;
     ensureDeviceAssigned(deviceId);
     const entities = Array.isArray(config.entities) ? config.entities : [];
@@ -811,106 +856,133 @@ db.exec(`
     }
 
     normalizePendingRowsForDevice(deviceId);
-    upsertEspHomeRegistry({ deviceId, retained, reviveDeleted: !retained, ts });
+    upsertEspHomeRegistry({ deviceId, retained, reviveDeleted: !retained, createIfMissing: true, ts });
+  }
+
+  // Optional HA discovery allowlist: app setting `ha_discovery_filter` holds a
+  // comma-separated list matched against device id, key or topic.
+  // Empty/unset = import everything (current default).
+  function haDiscoveryAllowed({ deviceId, key, topic }) {
+    let raw = null;
+    try { raw = getAppSetting('ha_discovery_filter', null); } catch (_) {}
+    const tokens = String(raw == null ? '' : raw)
+      .split(',')
+      .map((token) => token.trim().toLowerCase())
+      .filter(Boolean);
+    if (!tokens.length) return true;
+    const haystack = `${deviceId || ''} ${key || ''} ${topic || ''}`.toLowerCase();
+    return tokens.some((token) => haystack.includes(token));
   }
 
   function noteHaDiscoveryEntity({ topic, payload, ts }) {
-    let cfg;
-    try { cfg = JSON.parse(payload); } catch (_) { return { ok: false, reason: 'invalid_json' }; }
-    if (!cfg || typeof cfg !== 'object') return { ok: false, reason: 'invalid_payload' };
-
-    const parts = String(topic || '').split('/');
-    if (parts.length < 4) return { ok: false, reason: 'invalid_topic' };
-    const component = parts[1] || '';
-
-    // Reject components not in the supported set
-    if (!HA_SUPPORTED_COMPONENTS.has(component)) {
-      return { ok: false, reason: 'unsupported_component', component };
+    const parsed = parseHaDiscoveryMessage({ topic, payload });
+    if (!parsed.ok) {
+      return parsed.component
+        ? { ok: false, reason: parsed.reason, component: parsed.component }
+        : { ok: false, reason: parsed.reason };
     }
 
-    // Key: prefer payload fields, fall back to segment just before 'config'
-    const topicObjectId = parts[parts.length - 2];
-    const key = String(cfg.object_id || cfg.unique_id || topicObjectId || '').trim();
-    if (!key || key === 'config') return { ok: false, reason: 'no_key' };
+    const { component, entities } = parsed;
 
-    // Device ID: payload identifiers first, then node_id from topic (5+ part), then topic object_id
-    let deviceId = null;
-    const identifiers = cfg.device?.identifiers;
-    if (Array.isArray(identifiers) && identifiers.length > 0) {
-      deviceId = String(identifiers[0]).trim();
-    }
-    if (!deviceId && parts.length >= 5) deviceId = String(parts[2] || '').trim();
-    if (!deviceId) deviceId = String(parts[2] || topicObjectId || '').trim();
-    if (!deviceId) return { ok: false, reason: 'no_device_id' };
+    // The HA identifier is often the MAC, while ELARIS cards are keyed by name.
+    // Resolve to an existing card first so the same hardware never gets two cards.
+    const requestedId = String(parsed.deviceId || '').trim();
+    const mac = isMacAddress(requestedId) ? normalizeMac(requestedId) : null;
+    const deviceId = resolveDeviceId(requestedId);
 
-    // Climate entities expose sub-topics: prefer current_temperature for state,
-    // mode_command_topic for control (most useful primary action).
-    let commandTopic, stateTopic;
-    if (component === 'climate') {
-      commandTopic = String(cfg.mode_command_topic || cfg.command_topic || '').trim() || null;
-      stateTopic   = String(cfg.current_temperature_topic || cfg.state_topic || '').trim() || null;
-    } else {
-      commandTopic = String(cfg.command_topic || '').trim() || null;
-      stateTopic   = String(cfg.state_topic   || '').trim() || null;
+    if (!haDiscoveryAllowed({ deviceId, key: parsed.key, topic })) {
+      return { ok: false, reason: 'filtered', deviceId, component };
     }
-    const group        = HA_COMPONENT_GROUP[component] || 'tele';
-    const haConfig     = JSON.stringify(cfg);
 
     // Register device in esphome registry so registry gate passes
     ensureDeviceAssigned(deviceId);
-    upsertEspHomeRegistry({ deviceId, retained: true, reviveDeleted: true, ts,
-      friendlyName: cfg.device?.name || null,
+    upsertEspHomeRegistry({ deviceId, retained: true, reviveDeleted: true, createIfMissing: true, topicRoot: null, ts,
+      friendlyName: parsed.friendlyName || null,
+      macAddress: mac,
     });
 
-    if (isBlockedIO.get(deviceId, group, key)) return { ok: false, reason: 'blocked' };
+    const lookupApprovedByTopicKey = db.prepare(`
+      SELECT id, state_topic FROM io
+      WHERE (ha_discovery_topic=? AND key=?) OR (device_id=? AND group_name=? AND key=?)
+      LIMIT 1
+    `);
+    const findPendingByTopicKey = db.prepare(`SELECT id, state_topic, first_seen FROM pending_io WHERE ha_discovery_topic=? AND key=?`);
+    const deletePendingById = db.prepare(`DELETE FROM pending_io WHERE id=?`);
+    // Remove a stale row at the target (device_id, group_name, key) position that belongs
+    // to a different discovery topic — avoids UNIQUE constraint failure. `IS NOT` also
+    // covers rows seeded by other sources (ha_discovery_topic NULL).
+    const deleteConflictingPending = db.prepare(
+      `DELETE FROM pending_io WHERE device_id=? AND group_name=? AND key=? AND ha_discovery_topic IS NOT ?`
+    );
+    const updateApproved = db.prepare(`UPDATE io SET command_topic=?, state_topic=?, ha_config=?, ha_discovery_topic=? WHERE id=?`);
+    const insertPending = db.prepare(`
+      INSERT INTO pending_io
+        (device_id, key, group_name, first_seen, last_seen, last_value,
+         command_topic, state_topic, ha_component, ha_config, ha_discovery_topic)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    `);
 
-    // Check if already approved — update the live io row so routing stays fresh.
-    // Look up by ha_discovery_topic first (survives deviceId derivation changes),
-    // then fall back to device_id+group_name+key.
-    const approvedIoRow = db.prepare(`
-      SELECT id, state_topic FROM io WHERE ha_discovery_topic=? OR (device_id=? AND group_name=? AND key=?) LIMIT 1
-    `).get(topic, deviceId, group, key);
-    if (approvedIoRow) {
-      const oldStateTopic = approvedIoRow.state_topic || null;
-      db.prepare(`UPDATE io SET command_topic=?, state_topic=?, ha_config=?, ha_discovery_topic=? WHERE id=?`)
-        .run(commandTopic, stateTopic, haConfig, topic, approvedIoRow.id);
-      return { ok: true, reason: 'approved_updated', deviceId, key, group, component, commandTopic, stateTopic, oldStateTopic, haConfig: cfg };
-    }
+    const accepted = [];
+    const oldStateTopics = [];
+    let pendingWritten = 0;
 
-    // ha_discovery_topic is the canonical identity for HA pending rows.
-    // Use DELETE + INSERT inside a transaction so that if deviceId/key/group change
-    // between discovery messages (e.g. device.identifiers added later), there is
-    // no duplicate row and no conflict on (device_id, group_name, key).
-    let oldStateTopic = null;
-    db.transaction(() => {
-      // Find the existing row — ha_discovery_topic wins, no fallback to derived fields
-      const existing = db.prepare(
-        `SELECT id, state_topic, first_seen FROM pending_io WHERE ha_discovery_topic=?`
-      ).get(topic);
+    for (const ent of entities) {
+      if (isBlockedIO.get(deviceId, ent.group, ent.key)) continue;
 
-      let firstSeen = ts;
-      if (existing) {
-        oldStateTopic = existing.state_topic || null;
-        firstSeen     = existing.first_seen  || ts;
-        db.prepare(`DELETE FROM pending_io WHERE id=?`).run(existing.id);
+      const haConfig = JSON.stringify(ent.haConfig || {});
+
+      // Check if already approved — update the live io row so routing stays fresh.
+      // Look up by ha_discovery_topic + key first (survives deviceId derivation changes),
+      // then fall back to device_id + group_name + key.
+      const approvedIoRow = lookupApprovedByTopicKey.get(topic, ent.key, deviceId, ent.group, ent.key);
+      if (approvedIoRow) {
+        const oldStateTopic = approvedIoRow.state_topic || null;
+        if (oldStateTopic && oldStateTopic !== ent.stateTopic) oldStateTopics.push(oldStateTopic);
+        updateApproved.run(ent.commandTopic, ent.stateTopic, haConfig, topic, approvedIoRow.id);
+        accepted.push({ id: approvedIoRow.id, ...ent });
+        continue;
       }
 
-      // Remove any stale row at the target (device_id, group_name, key) position
-      // that belongs to a different discovery topic — avoids UNIQUE constraint failure.
-      db.prepare(
-        `DELETE FROM pending_io WHERE device_id=? AND group_name=? AND key=? AND ha_discovery_topic != ?`
-      ).run(deviceId, group, key, topic);
+      let oldStateTopic = null;
+      db.transaction(() => {
+        const existing = findPendingByTopicKey.get(topic, ent.key);
+        let firstSeen = ts;
+        if (existing) {
+          oldStateTopic = existing.state_topic || null;
+          firstSeen = existing.first_seen || ts;
+          deletePendingById.run(existing.id);
+        }
 
-      db.prepare(`
-        INSERT INTO pending_io
-          (device_id, key, group_name, first_seen, last_seen, last_value,
-           command_topic, state_topic, ha_component, ha_config, ha_discovery_topic)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?)
-      `).run(deviceId, key, group, firstSeen, ts, null,
-             commandTopic, stateTopic, component, haConfig, topic);
-    })();
+        deleteConflictingPending.run(deviceId, ent.group, ent.key, topic);
 
-    return { ok: true, reason: 'pending_upserted', deviceId, key, group, component, commandTopic, stateTopic, oldStateTopic, haConfig: cfg };
+        insertPending.run(deviceId, ent.key, ent.group, firstSeen, ts, null,
+          ent.commandTopic, ent.stateTopic, component, haConfig, topic);
+      })();
+
+      if (oldStateTopic && oldStateTopic !== ent.stateTopic) oldStateTopics.push(oldStateTopic);
+      pendingWritten += 1;
+      accepted.push({ ...ent });
+    }
+
+    if (accepted.length === 0) return { ok: false, reason: 'blocked', deviceId, component };
+
+    const first = accepted[0];
+    return {
+      ok: true,
+      reason: pendingWritten > 0 ? 'pending_upserted' : 'approved_updated',
+      deviceId,
+      component,
+      entities: accepted,
+      stateTopics: accepted.filter((e) => e.stateTopic).map((e) => e.stateTopic),
+      oldStateTopics,
+      // Legacy single-entity fields (first facet) — kept for existing consumers.
+      key: first.key,
+      group: first.group,
+      commandTopic: first.commandTopic,
+      stateTopic: first.stateTopic,
+      oldStateTopic: oldStateTopics[0] || null,
+      haConfig: first.haConfig,
+    };
   }
 
   // Handle empty HA discovery payload (entity removed from HA).
@@ -921,39 +993,35 @@ db.exec(`
   function deleteHaDiscoveryEntity({ topic }) {
     if (!topic) return { ok: false, reason: 'invalid_topic' };
 
-    let stateTopic = null;
+    const stateTopics = new Set();
     let found = false;
 
-    const pendingRow = db.prepare(`SELECT state_topic FROM pending_io WHERE ha_discovery_topic=?`).get(topic);
-    if (pendingRow) {
-      stateTopic = pendingRow.state_topic || null;
+    const pendingRows = db.prepare(`SELECT state_topic FROM pending_io WHERE ha_discovery_topic=?`).all(topic);
+    if (pendingRows.length > 0) {
+      for (const row of pendingRows) if (row.state_topic) stateTopics.add(row.state_topic);
       db.prepare(`DELETE FROM pending_io WHERE ha_discovery_topic=?`).run(topic);
       found = true;
     }
 
-    const ioRow = db.prepare(`SELECT id, state_topic FROM io WHERE ha_discovery_topic=?`).get(topic);
-    if (ioRow) {
-      stateTopic = stateTopic || ioRow.state_topic || null;
-      db.prepare(`UPDATE io SET state_topic=NULL, command_topic=NULL WHERE id=?`).run(ioRow.id);
+    const ioRows = db.prepare(`SELECT id, state_topic FROM io WHERE ha_discovery_topic=?`).all(topic);
+    if (ioRows.length > 0) {
+      const clearRouting = db.prepare(`UPDATE io SET state_topic=NULL, command_topic=NULL WHERE id=?`);
+      for (const row of ioRows) {
+        if (row.state_topic) stateTopics.add(row.state_topic);
+        clearRouting.run(row.id);
+      }
       found = true;
     }
 
     if (!found) return { ok: false, reason: 'not_found' };
-    return { ok: true, stateTopic };
+    const list = Array.from(stateTopics);
+    return { ok: true, stateTopics: list, stateTopic: list[0] || null };
   }
 
   function listHaStateTopics() {
     const fromPending = db.prepare(`SELECT device_id, key, group_name, state_topic, ha_config FROM pending_io WHERE state_topic IS NOT NULL`).all();
     const fromIo      = db.prepare(`SELECT device_id, key, group_name, state_topic, ha_config FROM io WHERE state_topic IS NOT NULL`).all();
-    // Merge: approved io wins over pending for the same entity
-    const seen = new Map();
-    for (const r of [...fromPending, ...fromIo]) {
-      seen.set(`${r.device_id}:${r.group_name}:${r.key}`, r);
-    }
-    return Array.from(seen.values()).map(r => ({
-      ...r,
-      ha_config: r.ha_config ? (() => { try { return JSON.parse(r.ha_config); } catch(_) { return null; } })() : null,
-    }));
+    return mergeHaStateTopics(fromPending, fromIo);
   }
 
   function removeStaleIO(deviceId) {
@@ -1003,6 +1071,30 @@ db.exec(`
   const getEspHomeAnyByTopicRoot = db.prepare(`
     SELECT * FROM esphome_devices WHERE mqtt_topic_root=? ORDER BY id DESC LIMIT 1
   `);
+  const getEspHomeByMac = db.prepare(`
+    SELECT * FROM esphome_devices
+    WHERE deleted_at IS NULL AND lower(trim(COALESCE(mac_address,'')))=lower(trim(?))
+    ORDER BY id DESC LIMIT 1
+  `);
+  const getDeviceAlias = db.prepare(`SELECT device_id, kind FROM device_aliases WHERE alias=?`);
+
+  // Canonical identity resolver. Order: live card by exact name → alias (old name / MAC)
+  // → the raw value. Everything that ingests a device id goes through this, so a
+  // renamed device (or an old retained topic) always lands on the same card.
+  function resolveDeviceId(candidate) {
+    const raw = String(candidate == null ? '' : candidate).trim();
+    if (!raw) return raw;
+    const byName = getEspHomeByName.get(raw) || getEspHomeByMac.get(raw);
+    if (byName) return String(byName.name || raw).trim();
+    try {
+      const alias = getDeviceAlias.get(raw.toLowerCase());
+      if (alias?.device_id) {
+        const target = getEspHomeByName.get(alias.device_id);
+        return String(target?.name || alias.device_id).trim();
+      }
+    } catch (_) {}
+    return raw;
+  }
   const insertEspHomeDevice = db.prepare(`
     INSERT INTO esphome_devices (
       site_id, name, friendly_name, board_profile_id, chip, framework, transport,
@@ -1051,18 +1143,27 @@ db.exec(`
     normalizePendingRowsForDevice(deviceId);
   }
 
-  function upsertEspHomeRegistry({ deviceId, friendlyName = null, status = 'online', hostname = null, firmwareVersion = null, transport = null, networkMode = null, macAddress = null, ipAddress = null, retained = false, reviveDeleted = false, ts = Date.now() }) {
+  function upsertEspHomeRegistry({ deviceId, friendlyName = null, status = 'online', hostname = null, firmwareVersion = null, transport = null, networkMode = null, macAddress = null, ipAddress = null, retained = false, reviveDeleted = false, createIfMissing = false, topicRoot: topicRootOverride, ts = Date.now() }) {
+    deviceId = resolveDeviceId(deviceId);
     const site = ensureDeviceAssigned(deviceId);
-    const topicRoot = `elaris/${deviceId}`;
+    // `mqtt_topic_root` marks devices that speak the ELARIS topic scheme. Third-party
+    // ESPHome devices discovered from standard topics must NOT get one, otherwise the
+    // pipeline treats them as managed and skips pending discovery.
+    const topicRoot = topicRootOverride === undefined
+      ? `elaris/${deviceId}`
+      : (topicRootOverride ? String(topicRootOverride) : null);
     const nowIso = new Date(Number.isFinite(Number(ts)) ? Number(ts) : Date.now()).toISOString();
-    const visibleRow = getEspHomeByName.get(deviceId) || getEspHomeByTopicRoot.get(topicRoot);
-    const anyRow = visibleRow || getEspHomeAnyByName.get(deviceId) || getEspHomeAnyByTopicRoot.get(topicRoot);
+    const visibleRow = getEspHomeByName.get(deviceId) || (topicRoot ? getEspHomeByTopicRoot.get(topicRoot) : null);
+    const anyRow = visibleRow || getEspHomeAnyByName.get(deviceId) || (topicRoot ? getEspHomeAnyByTopicRoot.get(topicRoot) : null);
 
-    if (!visibleRow && !anyRow && retained) return null;
+    // A retained message proves the device exists, but not that it is alive right now.
+    // Discovery (ELARIS config / HA discovery) may create the row as 'seen'; other
+    // retained callers keep the old "don't create from replay" behaviour.
+    if (!visibleRow && !anyRow && retained && !createIfMissing) return null;
     if (anyRow?.deleted_at && !reviveDeleted) return { id: anyRow.id, suppressed: true, deleted_at: anyRow.deleted_at };
 
     let row = visibleRow || anyRow || null;
-    const effectiveLastSeen = retained ? (row?.last_seen_at || nowIso) : nowIso;
+    const effectiveLastSeen = retained ? (row?.last_seen_at || null) : nowIso;
     const shouldRevive = !!(row?.deleted_at && reviveDeleted);
     if (!row) {
       const inserted = insertEspHomeDevice.run(
@@ -1107,11 +1208,14 @@ db.exec(`
         row.id,
       );
     }
+    const macAlias = normalizeMac(macAddress);
+    if (macAlias && row?.id) setAliasRow(db, macAlias, deviceId, 'mac');
     return row.id ? { id: row.id } : row;
   }
 
   function touchEspHomeRegistry(deviceId, { status = 'online', ts = Date.now(), friendlyName = null, hostname = null, firmwareVersion = null, transport = null, networkMode = null, macAddress = null, ipAddress = null } = {}) {
     if (!deviceId) return null;
+    deviceId = resolveDeviceId(deviceId);
     return upsertEspHomeRegistry({
       deviceId,
       friendlyName,
@@ -1124,6 +1228,7 @@ db.exec(`
       ipAddress,
       retained: false,
       reviveDeleted: false,
+      topicRoot: null,
       ts,
     });
   }
@@ -1132,6 +1237,12 @@ db.exec(`
     const topicRoot = `elaris/${deviceId}`;
     const row = getEspHomeAnyByName.get(deviceId) || getEspHomeAnyByTopicRoot.get(topicRoot) || null;
     return !!(row && row.deleted_at);
+  }
+
+  // Atomic rename: move every row keyed by device_id, alias the old name and
+  // update the card — so no message can land in the gap between the two steps.
+  function renameEspHomeDevice(oldName, newName) {
+    return renameDevice(db, resolveDeviceId(oldName), newName);
   }
 
   function _repointEsphomeChildren(canonicalId, dupIds) {
@@ -1157,13 +1268,22 @@ db.exec(`
     }
     if (!dupIds.length) return [];
     db.transaction(() => {
+      // Merge, never orphan: a duplicate card may hold approved IO, pending rows and
+      // state under its own name. Move them to the surviving card first.
+      for (const row of rows) {
+        if (!dupIds.includes(row.id)) continue;
+        const dupName = String(row.name || '').trim();
+        if (dupName && dupName !== String(canonical.name || '').trim()) {
+          try { renameDeviceIdRows(db, dupName, canonical.name); } catch (_) {}
+        }
+      }
       _repointEsphomeChildren(canonicalId, dupIds);
       db.prepare(`UPDATE esphome_devices SET deleted_at=?, deleted_reason=?, status=?, updated_at=? WHERE id IN (${dupIds.map(() => '?').join(',')})`).run(new Date().toISOString(), 'merged_duplicate', 'deleted', new Date().toISOString(), ...dupIds)
     })()
     return dupIds;
   }
 
-  function _purgeOldEsphomeIdentityRowsByIds(deviceRows) {
+  function _purgeOldEsphomeIdentityRowsByIds(deviceRows, { mergeInto = null } = {}) {
     const rows = Array.isArray(deviceRows) ? deviceRows.filter(Boolean) : [];
     if (!rows.length) return { ok: true, purged: [] };
     const purged = [];
@@ -1171,6 +1291,11 @@ db.exec(`
       for (const row of rows) {
         const deviceId = String(row.name || '').trim();
         if (!deviceId) continue;
+        // Same hardware, old card: move approved IO / pending / state to the surviving
+        // card before removing this registry row.
+        if (mergeInto && mergeInto !== deviceId) {
+          try { renameDeviceIdRows(db, deviceId, mergeInto); } catch (_) {}
+        }
         const ioIds = db.prepare(`SELECT id FROM io WHERE device_id=?`).all(deviceId).map(r => Number(r.id)).filter(Boolean);
         if (ioIds.length) {
           const qm = ioIds.map(() => '?').join(',');
@@ -1217,7 +1342,7 @@ db.exec(`
     if (!row || row.deleted_at || !mac) return { ok: true, purged: [] };
     const dupRows = db.prepare(`SELECT id, name, mqtt_topic_root FROM esphome_devices WHERE id<>? AND deleted_at IS NULL AND lower(trim(coalesce(mac_address,'')))=? ORDER BY updated_at DESC, id DESC`).all(row.id, mac);
     let out = { ok: true, purged: [] };
-    if (dupRows.length) out = _purgeOldEsphomeIdentityRowsByIds(dupRows);
+    if (dupRows.length) out = _purgeOldEsphomeIdentityRowsByIds(dupRows, { mergeInto: row.name });
     try { purgeOrphanEspHomeArtifacts(); } catch (_) {}
     return out;
   }
@@ -1251,7 +1376,7 @@ db.exec(`
   }
 
   function updateEspHomeIdentity(deviceId, fields = {}) {
-    const topicRoot = `elaris/${deviceId}`;
+    deviceId = resolveDeviceId(deviceId);    const topicRoot = `elaris/${deviceId}`;
     const row = getEspHomeAnyByName.get(deviceId) || getEspHomeAnyByTopicRoot.get(topicRoot) || null;
     if (!row || row.deleted_at) return null;
     const mac = String(fields.mac_address || fields.macAddress || '').trim() || null;
@@ -1260,6 +1385,7 @@ db.exec(`
     const host = String(fields.hostname || '').trim() || null;
     const nowIso = new Date(Number.isFinite(Number(fields.ts)) ? Number(fields.ts) : Date.now()).toISOString();
     db.prepare(`UPDATE esphome_devices SET mac_address=COALESCE(?, mac_address), ip_address=COALESCE(?, ip_address), firmware_version=COALESCE(?, firmware_version), hostname=COALESCE(?, hostname), updated_at=? WHERE id=?`).run(mac, ip, fw, host, nowIso, row.id);
+    if (mac) setAliasRow(db, normalizeMac(mac), row.name, 'mac');
     try { _cleanupEsphomeDuplicatesForCanonical(row.id); } catch (_) {}
     try { purgeOrphanEspHomeArtifacts(); } catch (_) {}
     return row.id;
@@ -1384,10 +1510,17 @@ db.exec(`
     listDevicesForSite,
     getDefaultSite,
     getDeviceSite,
-    findEspHomeRegistry: (deviceId) => getEspHomeByName.get(deviceId) || getEspHomeByTopicRoot.get(`elaris/${deviceId}`) || null,
+    findEspHomeRegistry: (deviceId) => {
+      const resolvedId = resolveDeviceId(deviceId);
+      return getEspHomeByName.get(resolvedId) || getEspHomeByTopicRoot.get(`elaris/${resolvedId}`) || null;
+    },
     findEspHomeRegistryAny: (deviceId) => getEspHomeAnyByName.get(deviceId) || getEspHomeAnyByTopicRoot.get(`elaris/${deviceId}`) || null,
     isEspHomeRegistrySuppressed,
     touchEspHomeRegistry,
+    upsertEspHomeRegistry,
+    resolveDeviceId,
+    renameDeviceIdRows: (from, to) => renameDeviceIdRows(db, from, to),
+    renameEspHomeDevice,
     updateEspHomeIdentity,
     purgeEsphomeSameMacDuplicates,
     purgeOrphanEspHomeArtifacts,

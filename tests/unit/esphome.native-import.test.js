@@ -46,4 +46,19 @@ describe('ESPHome native import normalization', () => {
     expect(out.read_only).toBe(0);
     expect(out.entities[0]).toEqual(expect.objectContaining({ key: 'out1', entity_class: 'DO', group: 'state' }));
   });
+
+  it('keeps a MAC address when the session provides one', () => {
+    const withMac = normalizeNativeImportPayload({
+      device_name: 'Mac Node',
+      mac_address: 'AA-BB-CC-DD-EE-FF',
+      entities: [{ name: 'Relay', key: 'relay_1', entity_class: 'relay' }],
+    });
+    expect(withMac.mac_address).toBe('aa:bb:cc:dd:ee:ff');
+
+    const withoutMac = normalizeNativeImportPayload({
+      device_name: 'No Mac',
+      entities: [{ name: 'Relay', key: 'relay_1', entity_class: 'relay' }],
+    });
+    expect(withoutMac.mac_address).toBe('');
+  });
 });

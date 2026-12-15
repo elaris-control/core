@@ -291,6 +291,7 @@ function nativeImportCollectPayload() {
     friendly_name: friendlyName || deviceName,
     ip_address: String((document.getElementById('nativeImportIp') || {}).value || (selected && selected.ip_address) || '').trim(),
     hostname: String((document.getElementById('nativeImportHostname') || {}).value || (selected && selected.hostname) || '').trim(),
+    mac_address: String((_nativeSession && _nativeSession.device_info && (_nativeSession.device_info.mac_address || _nativeSession.device_info.mac)) || (selected && selected.mac_address) || '').trim(),
     api_host: String((document.getElementById('nativeImportApiHost') || {}).value || (selected && (selected.api_host || selected.ip_address)) || (document.getElementById('nativeImportIp') || {}).value || '').trim(),
     api_port: Number((document.getElementById('nativeImportApiPort') || {}).value || 6053),
     encryption_key: String((document.getElementById('nativeImportEncryption') || {}).value || '').trim(),

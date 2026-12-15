@@ -1,6 +1,7 @@
 'use strict';
 
 const { safeName, normalizeIntegrationKey, normalizeOwnershipMode, normalizeConfigSource, normalizeReadOnly } = require('../../esphome/schema');
+const { normalizeMac } = require('../../esphome/device_identity');
 
 function toIsoNow() {
   return new Date().toISOString();
@@ -78,6 +79,7 @@ function normalizeNativeImportPayload(body) {
     board_profile_id: String(payload.board_profile_id || '').trim() || 'external_native_generic',
     ip_address: String(payload.ip_address || payload.host || '').trim(),
     hostname: String(payload.hostname || '').trim(),
+    mac_address: normalizeMac(payload.mac_address || payload.mac) || '',
     api_host: String(payload.api_host || payload.ip_address || payload.host || '').trim(),
     api_port: normalizePort(payload.api_port, 6053),
     encryption_key: String(payload.encryption_key || payload.api_encryption_key || '').trim(),
@@ -184,7 +186,7 @@ function importNativeDeviceStep1(db, rawBody) {
         existing.network_mode || (payload.ip_address ? 'wifi' : null),
         'imported',
         existing.serial_port || null,
-        existing.mac_address || null,
+        payload.mac_address || existing.mac_address || null,
         payload.ip_address || null,
         payload.hostname || safeName(payload.device_name),
         payload.mqtt_topic_root || existing.mqtt_topic_root || null,
@@ -215,7 +217,7 @@ function importNativeDeviceStep1(db, rawBody) {
         payload.ip_address ? 'wifi' : null,
         'imported',
         null,
-        null,
+        payload.mac_address || null,
         payload.ip_address || null,
         payload.hostname || safeName(payload.device_name),
         payload.mqtt_topic_root || null,

@@ -13,6 +13,7 @@ const {
   isIdentitySensorKey,
   elarisCommandTopic,
 } = require("./mqtt_topics");
+const { normalizeHaStatePayload } = require("./integrations/discovery/ha_discovery");
 
 // ── Hardcoded topic list for retained cleanup on MAC duplicate purge ────────
 const KNOWN_RETAINED_TOPICS = [
@@ -108,40 +109,22 @@ function cleanupRetainedTopics(client, deviceId, purgeInfo) {
   }
 }
 
-// ── HA state normalization ──────────────────────────────────────────────────
-// Converts raw HA payloads to values ELARIS understands.
-// Scope: simple direct-topic HA entities (ESPHome discovery default patterns).
-// Handled: top-level JSON { state: ... } extraction, payload_on/off, state_on/off.
-// NOT handled: value_template (Jinja2 — server-side HA), nested JSON attribute paths,
-//   brightness/color/position sub-attributes, multi-value JSON beyond { state }.
-//   Entities that require those features will store the raw payload unchanged.
-function normalizeHaPayload(raw, haConfig) {
-  const str = String(raw == null ? '' : raw).trim();
-  if (!haConfig || typeof haConfig !== 'object') return str;
-
-  // value_template present: we cannot evaluate Jinja2 — return raw
-  if (haConfig.value_template) return str;
-
-  // JSON payload: extract the `state` field (common for lights, climate)
-  if (str.startsWith('{')) {
-    try {
-      const obj = JSON.parse(str);
-      if (typeof obj === 'object' && obj !== null && 'state' in obj) {
-        return String(obj.state);
-      }
-    } catch (_) {}
-  }
-
-  // Custom ON/OFF patterns from discovery config
-  const onVal  = haConfig.payload_on  ?? haConfig.state_on  ?? 'ON';
-  const offVal = haConfig.payload_off ?? haConfig.state_off ?? 'OFF';
-  if (str === String(onVal))  return 'ON';
-  if (str === String(offVal)) return 'OFF';
-
-  return str;
-}
-
 // ── Pipeline steps ──────────────────────────────────────────────────────────
+
+// Auto-discovery of already-flashed ESPHome devices: the first <dev>/status or
+// <dev>/sensor/.../state creates a 'seen' card. Disable with app setting
+// esphome_autodiscover = 0.
+function isStandardAutodiscoverEnabled(dbApi) {
+  try {
+    const raw = dbApi?.getAppSetting?.('esphome_autodiscover', null);
+    if (raw != null) {
+      const value = String(raw).trim().toLowerCase();
+      if (['0', 'false', 'no', 'off', 'disabled'].includes(value)) return false;
+      if (['1', 'true', 'yes', 'on', 'enabled'].includes(value)) return true;
+    }
+  } catch (_) {}
+  return true;
+}
 
 function parseMessage(topic, payloadBuf, packet) {
   return {
@@ -342,22 +325,34 @@ function initMQTT({ url = "mqtt://localhost:1883", dbApi, broadcast, solarAuto =
     // ── ESPHome standard topics ───────────────────────────────────────────
     if (msgType === 'esphome_status') {
       const { deviceId } = classification;
-      const known = typeof dbApi.findEspHomeRegistry === 'function' ? dbApi.findEspHomeRegistry(deviceId) : null;
+      let known = typeof dbApi.findEspHomeRegistry === 'function' ? dbApi.findEspHomeRegistry(deviceId) : null;
       if (!known) {
-        if (classification.looksInteresting) mqttDebug('standard_topic_registry_miss', { deviceId, topic: msgTopic, retained });
-        if (retained) {
-          if (!missedRetained.has(deviceId)) missedRetained.set(deviceId, new Set());
-          missedRetained.get(deviceId).add(msgTopic);
+        if (!isStandardAutodiscoverEnabled(dbApi)) {
+          if (classification.looksInteresting) mqttDebug('standard_topic_registry_miss', { deviceId, topic: msgTopic, retained });
+          if (retained) {
+            if (!missedRetained.has(deviceId)) missedRetained.set(deviceId, new Set());
+            missedRetained.get(deviceId).add(msgTopic);
+          }
+          return;
         }
-        return;
+        // Already-flashed ESPHome device: register a card on first contact.
+        try {
+          known = dbApi.upsertEspHomeRegistry?.({
+            deviceId, retained, reviveDeleted: false, createIfMissing: true, topicRoot: null, ts, status: 'seen',
+          }) || null;
+        } catch (_) {}
+        if (!known) return;
+        if (known.suppressed) return;
+        mqttDebug('standard_discovered', { deviceId, topic: msgTopic, retained, from: 'status' });
       }
 
       const noteResult = dbApi.noteDeviceAndMaybePendingIO({ deviceId, group: 'meta', key: 'status', value: payload, ts, retained, allowRetained: true });
       mqttDebug('status_processed', { deviceId, retained, payload: trimmedPayload || payload, result: noteResult?.reason || null, pending: !!noteResult?.ok });
+      const resolvedDeviceId = noteResult?.deviceId || deviceId;
 
       const lower = String(trimmedPayload || '').toLowerCase();
       const status = lower === 'offline' ? 'offline' : 'online';
-      touchRegistry(dbApi, deviceId, status, ts);
+      touchRegistry(dbApi, resolvedDeviceId, status, ts);
       if (status === 'online' && typeof solarAuto?.notifyDeviceReconnect === 'function') {
         solarAuto.notifyDeviceReconnect(deviceId);
       }
@@ -370,14 +365,24 @@ function initMQTT({ url = "mqtt://localhost:1883", dbApi, broadcast, solarAuto =
 
     if (msgType === 'esphome_state') {
       const { deviceId, group, key, diagKey, isIdentityDiag } = classification;
-      const known = typeof dbApi.findEspHomeRegistry === 'function' ? dbApi.findEspHomeRegistry(deviceId) : null;
+      let known = typeof dbApi.findEspHomeRegistry === 'function' ? dbApi.findEspHomeRegistry(deviceId) : null;
       if (!known) {
-        if (classification.looksInteresting) mqttDebug('standard_topic_registry_miss', { deviceId, topic: msgTopic, retained });
-        if (retained) {
-          if (!missedRetained.has(deviceId)) missedRetained.set(deviceId, new Set());
-          missedRetained.get(deviceId).add(msgTopic);
+        if (!isStandardAutodiscoverEnabled(dbApi)) {
+          if (classification.looksInteresting) mqttDebug('standard_topic_registry_miss', { deviceId, topic: msgTopic, retained });
+          if (retained) {
+            if (!missedRetained.has(deviceId)) missedRetained.set(deviceId, new Set());
+            missedRetained.get(deviceId).add(msgTopic);
+          }
+          return;
         }
-        return;
+        try {
+          known = dbApi.upsertEspHomeRegistry?.({
+            deviceId, retained, reviveDeleted: false, createIfMissing: true, topicRoot: null, ts, status: 'seen',
+          }) || null;
+        } catch (_) {}
+        if (!known) return;
+        if (known.suppressed) return;
+        mqttDebug('standard_discovered', { deviceId, topic: msgTopic, retained, from: 'state' });
       }
 
       mqttDebug('standard_topic_registry_hit', { deviceId, topic: msgTopic, retained, registry_id: known?.id || null, board_profile_id: known?.board_profile_id || null, mqtt_topic_root: known?.mqtt_topic_root || null });
@@ -418,16 +423,18 @@ function initMQTT({ url = "mqtt://localhost:1883", dbApi, broadcast, solarAuto =
         return;
       }
 
+      let resolvedDeviceId = deviceId;
       if (!skipPendingDiscovery) {
         const noteResult = dbApi.noteDeviceAndMaybePendingIO({ deviceId, group, key, value: payload, ts, retained, allowRetained: true });
-        mqttDebug('standard_state_processed', { deviceId, group, key, retained, result: noteResult?.reason || null, pending: !!noteResult?.ok });
+        resolvedDeviceId = noteResult?.deviceId || deviceId;
+        mqttDebug('standard_state_processed', { deviceId, resolvedDeviceId, group, key, retained, result: noteResult?.reason || null, pending: !!noteResult?.ok });
       }
 
-      touchRegistry(dbApi, deviceId, 'online', ts);
-      mqttDebug('registry_touch', { deviceId, status: 'online', retained, from: 'standard_state' });
+      touchRegistry(dbApi, resolvedDeviceId, 'online', ts);
+      mqttDebug('registry_touch', { deviceId: resolvedDeviceId, status: 'online', retained, from: 'standard_state' });
 
-      cacheState(dbApi, deviceId, `${group}.${key}`, payload, ts);
-      mqttDebug('state_cache_upsert', { deviceId, state_key: `${group}.${key}`, retained, from: 'standard' });
+      cacheState(dbApi, resolvedDeviceId, `${group}.${key}`, payload, ts);
+      mqttDebug('state_cache_upsert', { deviceId: resolvedDeviceId, state_key: `${group}.${key}`, retained, from: 'standard' });
 
       persistEvent(dbApi, deviceId, msgTopic, payload, ts);
       triggerSolar(solarAuto, deviceId, `${group}.${key}`);
@@ -441,10 +448,15 @@ function initMQTT({ url = "mqtt://localhost:1883", dbApi, broadcast, solarAuto =
       if (!trimmedPayload) {
         if (typeof dbApi.deleteHaDiscoveryEntity === 'function') {
           const del = dbApi.deleteHaDiscoveryEntity({ topic: msgTopic });
-          if (del?.ok && del.stateTopic) {
-            haStateTopics.delete(del.stateTopic);
-            try { client.unsubscribe(del.stateTopic); } catch (_) {}
-            mqttDebug('ha_discovery_deleted', { topic: msgTopic, stateTopic: del.stateTopic });
+          const removedTopics = del?.ok
+            ? (Array.isArray(del.stateTopics) ? del.stateTopics : (del.stateTopic ? [del.stateTopic] : []))
+            : [];
+          if (removedTopics.length) {
+            for (const stateTopic of removedTopics) {
+              haStateTopics.delete(stateTopic);
+              try { client.unsubscribe(stateTopic); } catch (_) {}
+            }
+            mqttDebug('ha_discovery_deleted', { topic: msgTopic, stateTopics: removedTopics });
           }
         }
         return;
@@ -454,18 +466,35 @@ function initMQTT({ url = "mqtt://localhost:1883", dbApi, broadcast, solarAuto =
         const result = dbApi.noteHaDiscoveryEntity({ topic: msgTopic, payload, ts });
         mqttDebug('ha_discovery_processed', { topic: msgTopic, retained, result: result?.reason || null });
         if (result?.ok) {
-          // If state_topic changed, unsubscribe the old one
-          if (result.oldStateTopic && result.oldStateTopic !== result.stateTopic) {
-            haStateTopics.delete(result.oldStateTopic);
-            try { client.unsubscribe(result.oldStateTopic); } catch (_) {}
-            mqttDebug('ha_state_unsubscribed_old', { oldStateTopic: result.oldStateTopic });
+          const entities = Array.isArray(result.entities) && result.entities.length
+            ? result.entities
+            : [{ stateTopic: result.stateTopic, key: result.key, group: result.group, haConfig: result.haConfig }];
+          const oldTopics = Array.isArray(result.oldStateTopics)
+            ? result.oldStateTopics
+            : (result.oldStateTopic ? [result.oldStateTopic] : []);
+          const nextTopics = new Set(entities.map(e => e.stateTopic).filter(Boolean));
+
+          // Unsubscribe state topics that this entity no longer uses
+          for (const oldTopic of oldTopics) {
+            if (!oldTopic || nextTopics.has(oldTopic)) continue;
+            haStateTopics.delete(oldTopic);
+            try { client.unsubscribe(oldTopic); } catch (_) {}
+            mqttDebug('ha_state_unsubscribed_old', { oldStateTopic: oldTopic });
           }
-          // Subscribe to the (new) state_topic
-          if (result.stateTopic) {
-            client.subscribe(result.stateTopic);
-            haStateTopics.set(result.stateTopic, { deviceId: result.deviceId, key: result.key, group: result.group, haConfig: result.haConfig || null });
-            mqttDebug('ha_state_subscribed', { stateTopic: result.stateTopic, deviceId: result.deviceId, key: result.key });
+
+          // Subscribe every facet that has a state topic (cover, climate, simple entities)
+          for (const ent of entities) {
+            if (!ent.stateTopic) continue;
+            client.subscribe(ent.stateTopic);
+            haStateTopics.set(ent.stateTopic, {
+              deviceId: result.deviceId,
+              key: ent.key,
+              group: ent.group,
+              haConfig: ent.haConfig || null,
+            });
+            mqttDebug('ha_state_subscribed', { stateTopic: ent.stateTopic, deviceId: result.deviceId, key: ent.key });
           }
+
           emit('ha_discovery', { topic: msgTopic, deviceId: result.deviceId, key: result.key, component: result.component });
         }
       }
@@ -476,7 +505,7 @@ function initMQTT({ url = "mqtt://localhost:1883", dbApi, broadcast, solarAuto =
     if (haStateTopics.has(msgTopic)) {
       const { deviceId, key, group, haConfig } = haStateTopics.get(msgTopic);
       if (trimmedPayload) {
-        const normalized = normalizeHaPayload(payload, haConfig);
+        const normalized = normalizeHaStatePayload(payload, haConfig);
         cacheState(dbApi, deviceId, `${group}.${key}`, normalized, ts);
         touchRegistry(dbApi, deviceId, 'online', ts);
         persistEvent(dbApi, deviceId, msgTopic, payload, ts);
@@ -527,4 +556,4 @@ function initMQTT({ url = "mqtt://localhost:1883", dbApi, broadcast, solarAuto =
   return { client, sendCommand, sendCommandDirect, getMissedRetained, clearMissedRetainedForDevice };
 }
 
-module.exports = { initMQTT };
+module.exports = { initMQTT, isStandardAutodiscoverEnabled };

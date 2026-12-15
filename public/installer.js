@@ -81,6 +81,10 @@ function rowHTML(p, zones) {
     .concat((zones || []).map(z => `<option value="${z.id}">${z.site_id ? escHTML(z.name) : '🌐 '+escHTML(z.name)}</option>`))
     .join("");
 
+  // Discovery metadata (ha_config._elaris.io_type) decides the default type,
+  // so a cover state stays read-only and a climate setpoint is analog.
+  const suggested = String(p.suggested_type || (p.group_name === "tele" ? "sensor" : "relay"));
+
   return `
   <div style="display:grid;grid-template-columns: 220px 120px 180px 1fr 120px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)">
     <div>
@@ -90,8 +94,9 @@ function rowHTML(p, zones) {
     </div>
 
     <select data-type="${p.id}" style="padding:10px 12px;border-radius:12px;border:1px solid var(--line)">
-      <option value="sensor" ${p.group_name==="tele" ? "selected":""}>sensor</option>
-      <option value="relay" ${p.group_name==="state" ? "selected":""}>relay</option>
+      <option value="sensor" ${suggested==="sensor" ? "selected":""}>sensor</option>
+      <option value="relay" ${suggested==="relay" ? "selected":""}>relay</option>
+      <option value="ao" ${suggested==="ao" ? "selected":""}>ao (analog out)</option>
     </select>
 
     <select data-zone="${p.id}" style="padding:10px 12px;border-radius:12px;border:1px solid var(--line)">
@@ -152,8 +157,10 @@ async function loadPending() {
       const zoneVal = table.querySelector(`[data-zone="${id}"]`).value;
       const name = table.querySelector(`[data-name="${id}"]`).value.trim();
       const zone_id = zoneVal ? Number(zoneVal) : null;
+      let siteId = null;
+      try { siteId = Number(localStorage.getItem('elaris_site_id') || '') || null; } catch (e) {}
 
-      const r = await apiPost(`/api/pending-io/${id}/approve`, { name, type, zone_id });
+      const r = await apiPost(`/api/pending-io/${id}/approve`, { name, type, zone_id, site_id: siteId });
       if (!r.ok) {
         $("pendingMsg").textContent = `Approve error: ${r.error || "unknown"}`;
       } else {

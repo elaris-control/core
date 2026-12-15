@@ -2,6 +2,8 @@
 // Generic automation engine — runs all module types
 // Each module registers a handler; engine calls it on every sensor update
 
+const { haMetaFromConfig } = require('../integrations/discovery/ha_discovery');
+
 class AutomationEngine {
   constructor({ db, broadcast }) {
     this.db        = db;
@@ -405,9 +407,23 @@ class AutomationEngine {
   sendIOCommand(io, value, meta = {}) {
     if (!io) return { ok: false, error: "io_not_found" };
 
+    // DI (digital input) is always read-only — reject commands regardless of command_topic
+    const ioTypeName = this._typeName(io);
+    if (ioTypeName === 'DI') {
+      return { ok: false, error: "io_read_only", type: ioTypeName };
+    }
+
+    // HA-discovered command facets carry their payload in ha_config._elaris.
+    const haMeta = haMetaFromConfig(io.ha_config);
+    const isEdgeCommand = !!(haMeta && haMeta.edge);
+
     const normalized = this._normalizeOverrideValue(io, value);
-    const dryRun = meta.dryRun === true || (!!meta.instanceId && this.isInstanceDryRun(meta.instanceId));
-    if (dryRun) {
+    // Edge commands (cover open/close/stop, climate mode) are pulses: OFF is a no-op,
+    // never a publish — the device has no "off" state for them.
+    if (isEdgeCommand && normalized === 'OFF') {
+      return { ok: true, skipped: true, reason: 'edge_command', value: normalized };
+    }
+    const dryRun = meta.dryRun === true || (!!meta.instanceId && this.isInstanceDryRun(meta.instanceId));    if (dryRun) {
       const dryRunTs = Date.now();
       if (meta.instanceId) {
         this.recordDryRun(meta.instanceId, {
@@ -497,7 +513,7 @@ class AutomationEngine {
 
     // Skip redundant sends — if relay is already in desired state, don't resend
     // Uses both MQTT state AND last-sent-state as fallback (handles null state after reconnect)
-    if (!meta.force) {
+    if (!meta.force && !isEdgeCommand) {
       const sentKey = `${io.device_id}:${io.key}`;
       const lastSent = this._lastSentState.get(sentKey);
       const now = Date.now();
@@ -545,9 +561,15 @@ class AutomationEngine {
 
     if (!this.mqttApi) return { ok: false, error: "mqtt_not_ready" };
     let sent = null;
-    // HA-discovered IOs carry their own command_topic — use it directly
+    // HA-discovered IOs carry their own command_topic and payload — use them directly.
+    let publishValue = normalized;
+    if (haMeta) {
+      if (haMeta.payload != null && haMeta.payload !== '') publishValue = String(haMeta.payload);
+      else if (normalized === 'ON' && haMeta.payload_on != null) publishValue = String(haMeta.payload_on);
+      else if (normalized === 'OFF' && haMeta.payload_off != null) publishValue = String(haMeta.payload_off);
+    }
     if (io.command_topic && this.mqttApi.sendCommandDirect) {
-      sent = this.mqttApi.sendCommandDirect(io.command_topic, normalized, { deviceId: io.device_id, key: io.key });
+      sent = this.mqttApi.sendCommandDirect(io.command_topic, publishValue, { deviceId: io.device_id, key: io.key });
     } else if (this.mqttApi.sendCommand) {
       const mqttRootRow = this._getMqttTopicRoot.get(io.device_id);
       const mqttTopicRoot = String(mqttRootRow?.mqtt_topic_root || '').trim() || null;
