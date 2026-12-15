@@ -499,6 +499,13 @@ It covers:
 - **PZEM-004T** — energy monitor Modbus/RS485
 - **Pulse Counter** — YF-S201 water flow meter
 
+For ELARIS-specific `0-10V` AO control, the most important rules are:
+
+- Publish the entity in discovery as `group: "state"` and `type: "ao"`
+- Expect ELARIS to send AO commands as `0-100` percentage strings on `elaris/<device>/cmnd/<key>`
+- Convert that value inside ESPHome to `brightness` / `set_level` by dividing by `100.0`
+- Use placeholders for Wi-Fi and broker credentials in any YAML you plan to store or commit
+
 ---
 
 ## Important: API `reboot_timeout`

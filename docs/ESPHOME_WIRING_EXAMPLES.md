@@ -398,63 +398,67 @@ For true 0-10V, use an op-amp circuit:
 esphome:
   name: ao-controller-01
   friendly_name: "Analog Output Controller"
+  on_boot:
+    priority: -100
+    then:
+      - delay: 2s
+      - mqtt.publish:
+          topic: "elaris/ao-controller-01/config"
+          payload: '{"device":{"name":"ao-controller-01","hostname":"ao-controller-01","model":"ESP32 DAC 0-10V","sw":"1.0.0"},"entities":[{"key":"ao_1","group":"state","type":"ao","name":"0-10V Output 1"}]}'
+          retain: true
 
 esp32:
   board: esp32dev
   framework:
-    type: esp-idf
+    type: arduino
 
 logger:
+
+api:
+  reboot_timeout: 0s
 
 ota:
   - platform: esphome
 
 wifi:
-  ssid: "your_wifi_ssid"
-  password: "your_wifi_password"
+  ssid: "YOUR_WIFI_SSID"
+  password: "YOUR_WIFI_PASSWORD"
 
 mqtt:
   broker: 192.168.1.100
   port: 1883
   discovery: false
-  on_connect:
-    then:
-      - mqtt.publish:
-          topic: "elaris/ao-controller-01/config"
-          payload: '{"device":{"name":"AO Controller","hostname":"ao-controller-01","model":"ESP32 DAC","sw":"1.0.0"},"entities":[{"key":"ao_valve","group":"state","type":"ao_output","name":"Valve Control 0-10V"}]}'
-          retain: true
   on_message:
-    - topic: "elaris/ao-controller-01/cmnd/ao_valve"
+    - topic: "elaris/ao-controller-01/cmnd/ao_1"
       then:
-        - lambda: |-
-            float val = atof(x.c_str());  // 0.0 to 1.0
-            id(ao_valve_output).set_level(val);
+        - light.control:
+            id: light_ao_1
+            state: ON
+            brightness: !lambda 'return atof(x.c_str()) / 100.0;'
 
 output:
   - platform: esp32_dac
     pin: GPIO25
-    id: ao_valve_output
+    id: dac_output_1
 
-# Example: expose as a number component for setting from Elaris UI
-number:
-  - platform: template
-    name: "Valve Control 0-10V"
-    id: valve_control
-    min_value: 0
-    max_value: 100
-    step: 1
-    set_action:
-      then:
-        - output.set_level:
-            id: ao_valve_output
-            level: !lambda "return x / 100.0;"
+light:
+  - platform: monochromatic
+    name: "0-10V Output 1"
+    id: light_ao_1
+    output: dac_output_1
+    gamma_correct: 1.0
 ```
 
 ### Elaris Notes
 
 - The `esp32_dac` platform outputs 0-3.3V directly. For 0-10V, external scaling hardware is required
-- Elaris maps AO outputs to `elaris/<device>/cmnd/<key>` for commands (send `0.0` to `1.0` as string)
-- The `level` value is a float from `0.0` (0V) to `1.0` (3.3V or 10V with amplifier)
+- For ELARIS discovery, AO entities should be published as `group: "state"` and `type: "ao"`
+- ELARIS sends AO commands to `elaris/<device>/cmnd/<key>` as a percentage string from `0` to `100`
+- In ESPHome, convert that payload to `brightness` with `atof(x.c_str()) / 100.0`
+- Using `light.monochromatic` on top of `esp32_dac` is the simplest way to receive `0-100` brightness commands from ELARIS
+- Publish the retained device config on boot so ELARIS can rediscover the AO entity after reboot or broker restart
+- If you use MQTT-only control, keep `api.reboot_timeout: 0s` to prevent periodic reboots that look like random output glitches
+- Native DAC output is still 0-3.3V, so the final 0-10V range depends on your external amplifier or DAC driver stage
 - Alternative: use `ledc` platform for PWM-based analog output on any GPIO (requires low-pass filter)
 - For higher resolution DAC, use an external I2C DAC like MCP4725:
 
@@ -465,6 +469,16 @@ output:
     id: ao_valve_output
     address: 0x60
 ```
+
+### Practical ELARIS 0-10V Checklist
+
+- Use an ESP32 variant with real DAC pins if you want the simplest prototype path: `GPIO25` and `GPIO26`
+- Do not expose the AO entity as `ao_output` in the ELARIS discovery payload; use `type: "ao"`
+- Keep AO topics under the MQTT state/command pair:
+  - state entity in discovery: `ao_1`
+  - runtime command topic: `elaris/<device>/cmnd/ao_1`
+- If the board also has relays and digital inputs, keep those in the same retained discovery payload so ELARIS sees the whole board topology together
+- Do not put Wi-Fi passwords or broker credentials from a real site into committed examples; always replace them with placeholders before saving docs or YAML samples
 
 ---
 

@@ -29,6 +29,204 @@ Examples:
 
 ---
 
+# ELARIS Sensor Rules
+
+This is the practical checklist for making ESPHome sensors show up correctly in ELARIS.
+
+## 1. The discovery payload key must match the runtime MQTT key
+
+ELARIS matches entities by:
+- `device_id`
+- `group`
+- `key`
+
+If the discovery payload says:
+
+```json
+{"key":"bmp280_temp","group":"tele","type":"sensor"}
+```
+
+but runtime MQTT publishes:
+
+```text
+elaris/my_device/tele/bmp280_temperature
+```
+
+then ELARIS treats them as different things and the UI may show `—`.
+
+## 2. Use one exact key everywhere
+
+Pick one key and keep it identical in all places:
+- discovery payload `entities[].key`
+- custom MQTT topic suffix
+- ESPHome entity id / publish helper naming
+- ELARIS mapping and history
+
+Good examples:
+- `relay_1`
+- `di_1`
+- `ao_1`
+- `veml7700_ambient_light`
+- `bmp280_temperature`
+- `bmp280_pressure`
+- `aht20_temperature`
+- `aht20_humidity`
+- `sht31_temp`
+- `sht31_humidity`
+- `ds18b20_1_temp`
+
+Bad examples:
+- discovery uses `bmp280_temp`, runtime uses `bmp280_temperature`
+- discovery uses `veml7700_light`, runtime uses `veml7700_ambient_light`
+- discovery uses `ds18b20_1`, runtime uses `ds18b20_1_temp`
+
+## 3. Use the correct ELARIS group
+
+- `state` for outputs and output feedback
+- `tele` for sensors and digital inputs
+
+Examples:
+- relay feedback: `elaris/<device>/state/relay_1`
+- AO feedback: `elaris/<device>/state/ao_1`
+- PIR / DI: `elaris/<device>/tele/di_1`
+- lux / temperature / humidity / pressure: `elaris/<device>/tele/<key>`
+
+## 4. Use the correct ELARIS type in discovery
+
+Use these discovery types for the common ELARIS patterns:
+
+| Use case | Discovery type | Group |
+|---|---|---|
+| Relay output | `relay` | `state` |
+| Digital input / PIR | `di` | `tele` |
+| Analog output / dimmer | `ao` | `state` |
+| Numeric sensor | `sensor` | `tele` |
+
+Important:
+- For ELARIS analog outputs, prefer `type: "ao"`, not `light`
+- For PIR modules, prefer `type: "di"` if the runtime payload is `ON/OFF`
+
+## 5. Multi-value sensors must publish one MQTT key per value
+
+One physical sensor may create multiple ELARIS entities.
+
+Examples:
+
+### BMP280
+- `bmp280_temperature`
+- `bmp280_pressure`
+
+### AHT20
+- `aht20_temperature`
+- `aht20_humidity`
+
+### SHT31
+- `sht31_temp`
+- `sht31_humidity`
+
+### DHT22
+- `dht22_temperature`
+- `dht22_humidity`
+
+### DS18B20 pair
+- `ds18b20_1_temp`
+- `ds18b20_2_temp`
+
+Each of these values should exist both:
+- in discovery payload as its own entity
+- in runtime MQTT as its own topic key
+
+## 6. Put `on_value` on the actual sub-sensor, not only the parent component
+
+For ESPHome components like:
+- `bmp280_i2c`
+- `aht10`
+- `sht3xd`
+- `veml7700`
+
+the safest pattern is to publish MQTT from the actual value block:
+- `temperature:`
+- `pressure:`
+- `humidity:`
+- `ambient_light:`
+
+This avoids cases where the sensor exists in ESPHome but ELARIS never receives the expected key.
+
+## 7. AO outputs need feedback too
+
+If ELARIS sends:
+
+```text
+elaris/<device>/cmnd/ao_1
+```
+
+then the device should also publish back:
+
+```text
+elaris/<device>/state/ao_1
+```
+
+with a percentage-like value such as `0` to `100`.
+
+Without AO feedback:
+- GUI percentage may be stale
+- history may be incomplete
+- automation widgets may show confusing values
+
+## 8. Standard ESPHome topics and custom ELARIS topics can coexist, but keys still matter
+
+ELARIS can see both:
+- custom topics like `elaris/test_1v3/tele/bmp280_temperature`
+- standard ESPHome topics like `test_1v3/sensor/bmp280_temperature/state`
+
+But the cleanest and most predictable behavior comes when the custom ELARIS discovery key and the custom ELARIS runtime key are identical.
+
+## 9. Recommended naming style
+
+Use stable, descriptive, lowercase snake_case keys.
+
+Recommended patterns:
+- `relay_1`
+- `di_1`
+- `ao_1`
+- `pir_1`
+- `veml7700_ambient_light`
+- `bmp280_temperature`
+- `bmp280_pressure`
+- `aht20_temperature`
+- `aht20_humidity`
+- `sht31_temp`
+- `sht31_humidity`
+- `ds18b20_1_temp`
+- `ds18b20_2_temp`
+
+Avoid renaming the same measurement differently in different layers.
+
+## 10. Quick validation before flashing
+
+Before flashing a YAML, verify:
+
+1. Every discovery entity key appears with the same key at runtime
+2. Every output uses `group: state`
+3. Every sensor / DI uses `group: tele`
+4. AO entities use `type: ao`
+5. Numeric sensors use `type: sensor`
+6. Multi-value sensors expose one key per value
+7. AO outputs publish feedback back to `state/<key>`
+
+## Common reason the UI shows `—`
+
+The most common reason is not electrical failure.
+It is usually one of these:
+
+- discovery key does not match runtime MQTT key
+- wrong `group` (`state` vs `tele`)
+- wrong `type` in discovery
+- no MQTT publish for that measurement
+- multi-value sensor publishes one value but discovery declared another key
+
+---
+
 # Compatibility table
 
 | Practical sensor type | ESPHome type in repo | What it measures | Connection style | YAML-ready now | Multiple physical sensors on same input/bus? | One physical sensor creates multiple entities? | Address / bus-aware? | Notes |

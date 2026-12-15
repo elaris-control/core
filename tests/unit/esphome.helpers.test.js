@@ -4,7 +4,7 @@ import os from 'os';
 import path from 'path';
 import helpers from '../../src/esphome/helpers.js';
 
-const { getEspHomeBin, checkEsphome } = helpers;
+const { getEspHomeBin, checkEsphome, parseWindowsPorts } = helpers;
 
 const tempDirs = [];
 
@@ -57,5 +57,25 @@ describe('ESPHome helper runtime detection', () => {
 
     const status = checkEsphome(dataDir, fakeExec);
     expect(status).toEqual({ ok: true, version: 'ESPHome 2026.3.0', bin: binPath });
+  });
+});
+
+describe('Windows serial port detection', () => {
+  it('parses PowerShell GetPortNames output', () => {
+    expect(parseWindowsPorts('COM3\r\nCOM12\r\n')).toEqual(['COM3', 'COM12']);
+  });
+
+  it('parses registry query output, dedupes and sorts numerically', () => {
+    const reg = [
+      'HKEY_LOCAL_MACHINE\\HARDWARE\\DEVICEMAP\\SERIALCOMM',
+      '    \\Device\\Serial0    REG_SZ    COM10',
+      '    \\Device\\Serial1    REG_SZ    COM2',
+      '    \\Device\\Serial0    REG_SZ    COM10',
+    ].join('\r\n');
+    expect(parseWindowsPorts(reg)).toEqual(['COM2', 'COM10']);
+  });
+
+  it('returns an empty list when the output has no COM ports', () => {
+    expect(parseWindowsPorts('nothing to see here')).toEqual([]);
   });
 });

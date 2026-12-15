@@ -89,12 +89,17 @@ describe('broadcastState', () => {
   });
 });
 
+// handleSwitch keeps a module-level 400 ms debounce keyed by instance id, so each
+// test below uses its own id — otherwise one test would debounce the next.
 describe('handleSwitch', () => {
   it('toggle mode: rising edge flips light OFF->ON', () => {
     const switchState = new Map();
     const manualState = new Map();
+    // Prime the previous sample: the first sample after (re)connect is only
+    // recorded, never acted on (anti-flip-flop), so the edge needs a history.
+    switchState.set(101, 'OFF');
     const ctx = {
-      instance: { id: 1 },
+      instance: { id: 101 },
       io: (k) => k === 'switch_di' ? { id: 1 } : (k === 'light_relay' ? { id: 2 } : null),
       state: () => 'ON',
       isOn: () => false,
@@ -103,7 +108,7 @@ describe('handleSwitch', () => {
       broadcastState: vi.fn(),
     };
     const send = vi.fn();
-    const result = handleSwitch(ctx, send, 1, { switchState, manualState, fallback: 'Light' });
+    const result = handleSwitch(ctx, send, 101, { switchState, manualState, fallback: 'Light' });
     expect(result.handled).toBe(true);
     expect(result.manualActive).toBe(true);
     expect(send).toHaveBeenCalled();
@@ -112,9 +117,9 @@ describe('handleSwitch', () => {
   it('follow mode: DI ON -> light ON, DI OFF -> light OFF', () => {
     const switchState = new Map();
     const manualState = new Map();
-    switchState.set(1, 'OFF');
+    switchState.set(102, 'OFF');
     const ctx = {
-      instance: { id: 1 },
+      instance: { id: 102 },
       io: (k) => k === 'switch_di' ? { id: 1 } : (k === 'light_relay' ? { id: 2 } : null),
       state: () => 'ON',
       isOn: () => false,
@@ -123,7 +128,7 @@ describe('handleSwitch', () => {
       broadcastState: vi.fn(),
     };
     const send = vi.fn();
-    const result = handleSwitch(ctx, send, 1, { switchState, manualState, fallback: 'Light' });
+    const result = handleSwitch(ctx, send, 102, { switchState, manualState, fallback: 'Light' });
     expect(result.handled).toBe(true);
     expect(send.mock.calls[0][1]).toBe('ON');
   });
@@ -131,9 +136,9 @@ describe('handleSwitch', () => {
   it('no change: returns handled=false', () => {
     const switchState = new Map();
     const manualState = new Map();
-    switchState.set(1, 'ON');
+    switchState.set(103, 'ON');
     const ctx = {
-      instance: { id: 1 },
+      instance: { id: 103 },
       io: (k) => k === 'switch_di' ? { id: 1 } : (k === 'light_relay' ? { id: 2 } : null),
       state: () => 'ON',
       isOn: () => true,
@@ -142,7 +147,7 @@ describe('handleSwitch', () => {
       broadcastState: vi.fn(),
     };
     const send = vi.fn();
-    const result = handleSwitch(ctx, send, 1, { switchState, manualState, fallback: 'Light' });
+    const result = handleSwitch(ctx, send, 103, { switchState, manualState, fallback: 'Light' });
     expect(result.handled).toBe(false);
   });
 });

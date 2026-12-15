@@ -386,11 +386,32 @@ function fetchUrl(url) {
   });
 }
 
-function listPorts() {
+// Extract COM ports from any Windows output (PowerShell GetPortNames or reg query).
+// Kept pure so it can be unit-tested on any platform.
+function parseWindowsPorts(out) {
+  const found = String(out || '').match(/COM\d+/gi) || [];
+  return [...new Set(found.map(p => p.toUpperCase()))]
+    .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
+}
+
+function listPorts(execFn) {
+  const exec = typeof execFn === 'function' ? execFn : execSync;
   try {
     if (process.platform === 'win32') {
-      const out = execSync('wmic path Win32_SerialPort get DeviceID /format:list', { encoding: 'utf8', stdio: 'pipe' });
-      return out.split(/\r?\n/).map(l => l.replace(/^DeviceID=/, '').trim()).filter(Boolean).sort();
+      // wmic was removed from Windows 11 24H2+ — try PowerShell first, then the
+      // registry (DEVICEMAP\SERIALCOMM) as a fallback for older/locked-down hosts.
+      const queries = [
+        'powershell -NoProfile -NonInteractive -Command "[System.IO.Ports.SerialPort]::GetPortNames()"',
+        'reg query HKLM\\HARDWARE\\DEVICEMAP\\SERIALCOMM',
+      ];
+      for (const cmd of queries) {
+        try {
+          const out = exec(cmd, { encoding: 'utf8', stdio: 'pipe', timeout: 8000 });
+          const ports = parseWindowsPorts(out);
+          if (ports.length) return ports;
+        } catch {}
+      }
+      return [];
     }
     const devDir = process.platform === 'darwin' ? '/dev' : '/dev';
     const pattern = process.platform === 'darwin' ? /^(cu\.(usbserial|usbmodem)|tty\.(usbserial|usbmodem))/ : /^tty(USB|ACM)\d+$/;
@@ -860,7 +881,7 @@ module.exports = {
   ensureDeviceAccess, configSiteId,
   getProfilePinRules, getCandidatePins, getPinCapabilities, getDefaultI2cBus,
   collectYamlPinUsage, isDs18b20SharedBusUsage, validatePeripheralEntity,
-  fetchUrl, listPorts, getEspHomeBin, checkEsphome, sendWs,
+  fetchUrl, listPorts, parseWindowsPorts, getEspHomeBin, checkEsphome, sendWs,
   ensureEsphomeTables, resolveConfig, defaultSiteId, persistInstallState, updateJob, cleanupStaleEsphomeDuplicates,
   fetchGitHub, fetchRaw, extractYamlFromMarkdown, fetchDeviceYaml,
 };

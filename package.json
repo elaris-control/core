@@ -1,6 +1,6 @@
 {
   "name": "elaris-core",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "main": "src/index.js",
   "type": "commonjs",
   "engines": {
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node src/index.js",
-    "dev": "NODE_ENV=development node src/index.js",
+    "dev": "node src/index.js",
     "recover-admin": "node scripts/recover_admin.js",
     "test": "vitest run",
     "test:watch": "vitest",

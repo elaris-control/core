@@ -28,6 +28,8 @@ function createFakeDb() {
       if (sql.includes('FROM module_mappings mm')) return { all: (instanceId) => mappings.filter(m => m.instance_id === instanceId) };
       if (sql.includes('SELECT * FROM io WHERE id = ?')) return { get: (id) => ioRows.get(id) || null };
       if (sql.includes('SELECT value FROM device_state')) return { get: (deviceId, key) => deviceState.has(`${deviceId}:${key}`) ? { value: deviceState.get(`${deviceId}:${key}`) } : null };
+      // No ESPHome registry row in this fake: the MQTT topic root resolves to null.
+      if (sql.includes('SELECT mqtt_topic_root FROM esphome_devices')) return { get: () => null };
       if (sql.includes('SELECT value FROM module_settings')) return { get: (instanceId, key) => settings.has(`${instanceId}:${key}`) ? { value: settings.get(`${instanceId}:${key}`) } : undefined };
       if (sql.includes('INSERT INTO module_settings')) return { run: ({ instance_id, key, value }) => settings.set(`${instance_id}:${key}`, String(value)) };
       if (sql.includes('INSERT INTO automation_log')) return { run: (row) => logs.push(row) };
@@ -63,7 +65,11 @@ describe('thermostat + engine dry mode integration', () => {
     engine.setSetting(1, 'hysteresis', '0.5');
     engine.setSetting(1, 'min_run_time', '0');
     engine.setSetting(1, 'min_off_time', '0');
+    // setSetting() re-evaluates the instance, so priming the settings above already
+    // produced one dry-run command. Clear it — and the 5 s flip-flop guard's memory —
+    // so the evaluate() under test is the one that records a command.
     engine.clearDryRunLog(1);
+    engine._lastSentState.clear();
   });
 
   it('evaluates thermostat demand through engine and intercepts the output in dry mode', () => {

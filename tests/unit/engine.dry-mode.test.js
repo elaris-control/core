@@ -21,6 +21,8 @@ function createFakeDb() {
       if (sql.includes('FROM module_mappings mm')) return { all: (instanceId) => mappings.filter(m => m.instance_id === instanceId) };
       if (sql.includes('SELECT * FROM io WHERE id = ?')) return { get: (id) => ioRows.get(id) || null };
       if (sql.includes('SELECT value FROM device_state')) return { get: () => null };
+      // No ESPHome registry row in this fake: the MQTT topic root resolves to null.
+      if (sql.includes('SELECT mqtt_topic_root FROM esphome_devices')) return { get: () => null };
       if (sql.includes('SELECT value FROM module_settings')) return { get: (instanceId, key) => settings.has(`${instanceId}:${key}`) ? { value: settings.get(`${instanceId}:${key}`) } : undefined };
       if (sql.includes('INSERT INTO module_settings')) return { run: ({ instance_id, key, value }) => settings.set(`${instance_id}:${key}`, String(value)) };
       if (sql.includes('INSERT INTO automation_log')) return { run: (row) => logs.push(row) };
