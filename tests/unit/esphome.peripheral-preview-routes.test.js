@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+﻿import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -71,7 +71,7 @@ function seedProfile(db) {
         { id: 'HT1', label: 'HT1', group: 'ht', pin: 'GPIO32', protocols: ['onewire', 'gpio'], supports: ['ds18b20', 'dht'], shared_bus: true, multi_instance: true },
       ],
       boardBuses: [
-        { id: 'bus_a', label: 'I²C Bus A', protocol: 'i2c', sda: 21, scl: 22, supports: ['bh1750', 'sht3x'], addresses: ['0x23', '0x44'] },
+        { id: 'bus_a', label: 'IÂ²C Bus A', protocol: 'i2c', sda: 21, scl: 22, supports: ['bh1750', 'sht3x'], addresses: ['0x23', '0x44'] },
       ],
       pinRules: { reserved: [], inputOnly: [34,35,36,39], noPullup: [34,35,36,39], flashPins: [6,7,8,9,10,11], strapping: [0,2,5,12,15] },
       entityDefaults: [],
@@ -108,10 +108,11 @@ describe('ESPHome peripheral preview routes', () => {
 
     expect(res.body).toEqual(expect.objectContaining({ ok: true, yaml: expect.any(String) }));
     expect(res.body.yaml).toContain('platform: dht');
-    expect(res.body.yaml).toContain('Climate Sensor Temperature');
+    expect(res.body.yaml).toContain('name: "climate_1"');
+    expect(res.body.yaml).toContain('name: "climate_1_hum"');
   });
 
-  it('marks replaceable board ports for DI → sensor conversions in pin options', () => {
+  it('marks replaceable board ports for DI â†’ sensor conversions in pin options', () => {
     const cfgDir = makeTempDir();
     const yamlPath = path.join(cfgDir, 'test_node.yaml');
     const baseYaml = 'esphome:\n  name: test_node\n  friendly_name: Test Node\n';
@@ -146,7 +147,7 @@ describe('ESPHome peripheral preview routes', () => {
     expect(ht1.inUse).toBe(true);
     expect(ht1.replaceable).toBe(true);
     expect(ht1.replaceableTypes).toContain('ds18b20');
-    expect(ht1.replaceTarget).toEqual(expect.objectContaining({ name: 'HT1 DI' }));
+    expect(ht1.replaceTarget).toEqual(expect.objectContaining({ name: 'ht1_di' }));
   });
 
   it('edits an existing managed peripheral preview', () => {
@@ -175,7 +176,8 @@ describe('ESPHome peripheral preview routes', () => {
     handler({ body: { device_id: 1, original_key: 'climate_1', entity: { type: 'dht', name: 'Indoor Climate', key: 'climate_main', port_id: 'HT1' } } }, res);
 
     expect(res.body).toEqual(expect.objectContaining({ ok: true, yaml: expect.any(String), previous: expect.objectContaining({ key: 'climate_1' }) }));
-    expect(res.body.yaml).toContain('Indoor Climate Temperature');
+    expect(res.body.yaml).toContain('name: "climate_main"');
+    expect(res.body.yaml).toContain('name: "climate_main_hum"');
     expect(res.body.yaml).toContain('id: climate_main');
   });
 });

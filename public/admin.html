@@ -605,6 +605,18 @@ option { background:#0d1221; color:var(--text); }
       <div id="staleRetainedList" style="margin-top:12px">
         <span class="helper-note">Click Refresh to scan for stale retained topics.</span>
       </div>
+      <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line2)">
+        <div class="runtime-title" style="font-size:13px">Broker Retained Topics Helper</div>
+        <div class="runtime-sub">Preview retained topics under a prefix (e.g. <code>homeassistant</code>, <code>kc868_a16</code>, <code>elaris/kc868_a16</code>), then clear only the selected ones. Does not touch the database.</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+          <input id="retainedPrefix" class="search-input" type="text" placeholder="prefix (e.g. homeassistant)" value="homeassistant" style="min-width:220px">
+          <button class="btn btn-sm" onclick="loadBrokerRetained()">Scan</button>
+          <button class="btn btn-sm btn-danger" onclick="clearSelectedBrokerRetained()">Clear selected</button>
+        </div>
+        <div id="brokerRetainedList" style="margin-top:10px">
+          <span class="helper-note">Enter a prefix and click Scan.</span>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1472,6 +1484,53 @@ async function clearStaleRetained(deviceId, btn) {
   } catch(e) {
     toast('Error: ' + e.message, 'err');
     if (btn) btn.disabled = false;
+  }
+}
+
+// ── Broker retained topics helper ─────────────────────────────────────────
+var _brokerRetainedTopics = [];
+async function loadBrokerRetained() {
+  const el = document.getElementById('brokerRetainedList');
+  const prefix = String((document.getElementById('retainedPrefix') || {}).value || '').trim();
+  if (!el) return;
+  if (!prefix) { el.innerHTML = '<span class="helper-note" style="color:var(--err)">Enter a prefix first.</span>'; return; }
+  el.innerHTML = '<span class="helper-note">Scanning retained topics…</span>';
+  try {
+    const d = await api('/esphome/retained-topics?prefix=' + encodeURIComponent(prefix));
+    _brokerRetainedTopics = d.topics || [];
+    if (!_brokerRetainedTopics.length) {
+      el.innerHTML = '<span class="helper-note" style="color:var(--ok)">No retained topics under this prefix.</span>';
+      return;
+    }
+    el.innerHTML = `<div class="helper-note" style="margin-bottom:6px">${_brokerRetainedTopics.length} retained topic${_brokerRetainedTopics.length !== 1 ? 's' : ''} — select the ones to clear:</div>` +
+      _brokerRetainedTopics.map((t, idx) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line2);cursor:pointer">
+        <input type="checkbox" data-retained-idx="${idx}" style="margin-top:3px">
+        <span style="min-width:0">
+          <span style="font-weight:600;word-break:break-all">${escHtml(t.topic)}</span>
+          <span class="helper-note"> · ${Number(t.bytes || 0)} bytes</span>
+          <div class="helper-note" style="word-break:break-all">${escHtml(t.payload_preview || '')}</div>
+        </span>
+      </label>`).join('');
+  } catch (e) {
+    el.innerHTML = '<span class="helper-note" style="color:var(--err)">Error: ' + escHtml(e.message) + '</span>';
+  }
+}
+
+async function clearSelectedBrokerRetained() {
+  const el = document.getElementById('brokerRetainedList');
+  if (!el) return;
+  const selected = Array.from(el.querySelectorAll('input[data-retained-idx]:checked'))
+    .map((cb) => _brokerRetainedTopics[Number(cb.dataset.retainedIdx)])
+    .filter(Boolean)
+    .map((t) => t.topic);
+  if (!selected.length) { toast('Select at least one topic first', 'err'); return; }
+  if (!confirm('Clear ' + selected.length + ' retained topic' + (selected.length !== 1 ? 's' : '') + ' from the broker? This cannot be undone.')) return;
+  try {
+    const d = await api('/esphome/retained-topics/clear', { method: 'POST', body: JSON.stringify({ topics: selected }) });
+    toast('✓ Cleared ' + Number(d.cleared || 0) + ' retained topic' + (Number(d.cleared || 0) !== 1 ? 's' : ''));
+    await loadBrokerRetained();
+  } catch (e) {
+    toast('Error: ' + e.message, 'err');
   }
 }
 

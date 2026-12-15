@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+﻿import { describe, it, expect } from 'vitest';
 import Database from 'better-sqlite3';
 import catalogRoutesModule from '../../src/api/esphome/catalog_routes.js';
 import profileRegistryModule from '../../src/esphome/profile_registry.js';
@@ -120,7 +120,8 @@ describe('ESPHome catalog routes', () => {
       yaml: expect.stringContaining('platform: dht'),
       validation: expect.objectContaining({ ok: true }),
     }));
-    expect(res.body.yaml).toContain('Climate Sensor Temperature');
+    expect(res.body.yaml).toContain('name: "climate_1"');
+    expect(res.body.yaml).toContain('name: "climate_1_hum"');
   });
 
   it('returns unknown_board_profile when validate is called without a catalog-backed profile id', () => {

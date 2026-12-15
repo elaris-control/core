@@ -15,6 +15,7 @@ const ESPHOME_STANDARD_SUBSCRIPTIONS = [
   '+/binary_sensor/+/state',
   '+/sensor/+/state',
   '+/text_sensor/+/state',
+  '+/number/+/state',
 ];
 
 const HA_DISCOVERY_PREFIX = 'homeassistant';
@@ -48,7 +49,27 @@ const HA_COMPONENT_TYPE = {
 
 const ALL_SUBSCRIPTIONS = [...ELARIS_SUBSCRIPTIONS, ...ESPHOME_STANDARD_SUBSCRIPTIONS, HA_DISCOVERY_SUBSCRIPTION];
 
-const ESPHOME_COMPONENT_TYPES = ['switch', 'binary_sensor', 'sensor', 'text_sensor'];
+const ESPHOME_COMPONENT_TYPES = ['switch', 'binary_sensor', 'sensor', 'text_sensor', 'number'];
+
+// Standard ESPHome MQTT command topics for controllable components. Read-only
+// components (sensor/binary_sensor/text_sensor) have no command topic.
+const ESPHOME_COMMAND_COMPONENTS = new Set(['switch', 'number']);
+
+function standardEspHomeStateTopic(deviceId, component, key) {
+  const dev = String(deviceId || '').trim();
+  const comp = String(component || '').trim();
+  const k = String(key || '').trim();
+  if (!dev || !comp || !k) return null;
+  return `${dev}/${comp}/${k}/state`;
+}
+
+function standardEspHomeCommandTopic(deviceId, component, key) {
+  const dev = String(deviceId || '').trim();
+  const comp = String(component || '').trim();
+  const k = String(key || '').trim();
+  if (!dev || !comp || !k || !ESPHOME_COMMAND_COMPONENTS.has(comp)) return null;
+  return `${dev}/${comp}/${k}/command`;
+}
 
 const IDENTITY_SENSOR_KEYS = new Set([
   'mac_address', 'mac', 'ip_address', 'ip', 'version',
@@ -93,6 +114,9 @@ module.exports = {
   HA_COMPONENT_TYPE,
   ALL_SUBSCRIPTIONS,
   ESPHOME_COMPONENT_TYPES,
+  ESPHOME_COMMAND_COMPONENTS,
+  standardEspHomeStateTopic,
+  standardEspHomeCommandTopic,
   IDENTITY_SENSOR_KEYS,
   isIdentitySensorKey,
   elarisTopic,

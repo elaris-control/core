@@ -184,4 +184,75 @@ describe('MQTT pipeline over a real broker (embedded Aedes)', () => {
     expect(api.db.prepare(`SELECT COUNT(*) AS c FROM esphome_devices WHERE name='ghost-node'`).get().c).toBe(0);
     expect(api.listPendingIO.all().some((row) => row.device_id === 'ghost-node')).toBe(false);
   });
+
+  it('third-party standard switch/number discovery derives real command topics', async () => {
+    const { api, client } = await openHarness();
+
+    await publish(client, 'third-sw/switch/relay_1/state', 'ON');
+    await publish(client, 'num-node/number/setpoint/state', '21.5');
+
+    await waitFor(
+      () => api.listPendingIO.all().some((row) => row.device_id === 'third-sw' && row.key === 'relay_1')
+        && api.listPendingIO.all().some((row) => row.device_id === 'num-node' && row.key === 'setpoint'),
+      'standard switch and number pending rows',
+    );
+
+    const relayPending = api.listPendingIO.all().find((row) => row.device_id === 'third-sw' && row.key === 'relay_1');
+    expect(relayPending).toMatchObject({
+      group_name: 'state',
+      command_topic: 'third-sw/switch/relay_1/command',
+      state_topic: 'third-sw/switch/relay_1/state',
+      ha_component: 'switch',
+    });
+    expect(api.approvePending({ pending_id: relayPending.id, name: 'Third Relay' }).ok).toBe(true);
+    const relayIo = api.listIOByDevice.all('third-sw').find((row) => row.key === 'relay_1');
+    expect(relayIo).toMatchObject({
+      type: 'relay',
+      command_topic: 'third-sw/switch/relay_1/command',
+      state_topic: 'third-sw/switch/relay_1/state',
+    });
+
+    const numPending = api.listPendingIO.all().find((row) => row.device_id === 'num-node' && row.key === 'setpoint');
+    expect(numPending).toMatchObject({
+      group_name: 'state',
+      command_topic: 'num-node/number/setpoint/command',
+      state_topic: 'num-node/number/setpoint/state',
+      ha_component: 'number',
+    });
+    expect(api.approvePending({ pending_id: numPending.id, name: 'Setpoint' }).ok).toBe(true);
+    const numIo = api.listIOByDevice.all('num-node').find((row) => row.key === 'setpoint');
+    expect(numIo).toMatchObject({
+      type: 'ao',
+      command_topic: 'num-node/number/setpoint/command',
+      state_topic: 'num-node/number/setpoint/state',
+    });
+  });
+
+  it('standard and ELARIS channels with the same canonical key collapse into one pending row', async () => {
+    const { api, client } = await openHarness();
+
+    await publish(client, 'dup-node/switch/relay_1/state', 'ON');
+    await publish(client, 'elaris/dup-node/state/relay_1', 'ON');
+    await publish(client, 'dup-node/sensor/ht_1/state', '21.5');
+    await publish(client, 'elaris/dup-node/tele/ht_1', '21.5');
+
+    await waitFor(() => {
+      const rows = api.listPendingIO.all().filter((row) => row.device_id === 'dup-node');
+      return rows.some((row) => row.key === 'relay_1') && rows.some((row) => row.key === 'ht_1');
+    }, 'deduplicated pending rows');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    const rows = api.listPendingIO.all().filter((row) => row.device_id === 'dup-node');
+    expect(rows.filter((row) => row.key === 'relay_1')).toHaveLength(1);
+    expect(rows.filter((row) => row.key === 'ht_1')).toHaveLength(1);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.key === 'relay_1')).toMatchObject({
+      command_topic: 'dup-node/switch/relay_1/command',
+      state_topic: 'dup-node/switch/relay_1/state',
+    });
+    expect(rows.find((row) => row.key === 'ht_1')).toMatchObject({
+      group_name: 'tele',
+      state_topic: 'dup-node/sensor/ht_1/state',
+    });
+  });
 });

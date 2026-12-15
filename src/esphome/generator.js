@@ -539,7 +539,8 @@ function generateYAML({ profile, payload }) {
     lines.push('switch:');
     for (const r of relays) {
       lines.push('  - platform: gpio');
-      lines.push(`    name: "${r.name}"`);
+      // Standard ESPHome MQTT slug must equal the ELARIS key so discovery cannot duplicate entities.
+      lines.push(`    name: "${r.key}"`);
       lines.push(`    id: ${r.key}`);
       lines.push(...pinLines(r));
       lines.push('    restore_mode: RESTORE_DEFAULT_OFF');
@@ -561,7 +562,7 @@ function generateYAML({ profile, payload }) {
     lines.push('binary_sensor:');
     for (const d of dis) {
       lines.push('  - platform: gpio');
-      lines.push(`    name: "${d.name}"`);
+      lines.push(`    name: "${d.key}"`);
       lines.push(`    id: ${d.key}`);
       lines.push(...pinLines(d));
       lines.push('    on_state:');
@@ -586,7 +587,7 @@ function generateYAML({ profile, payload }) {
     ds18s.forEach((s, i) => {
       lines.push('  - platform: dallas_temp');
       lines.push(`    index: ${i}`);
-      lines.push(`    name: "${s.name}"`);
+      lines.push(`    name: "${s.key}"`);
       lines.push(`    id: ${s.key}`);
       lines.push('    unit_of_measurement: "°C"');
       lines.push('    update_interval: 30s');
@@ -605,7 +606,7 @@ function generateYAML({ profile, payload }) {
       lines.push(`    model: ${model}`);
       lines.push('    update_interval: 30s');
       lines.push('    temperature:');
-      lines.push(`      name: "${d.name} Temperature"`);
+      lines.push(`      name: "${d.key}"`);
       lines.push(`      id: ${d.key}`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -613,7 +614,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.1f", x);');
       lines.push('    humidity:');
-      lines.push(`      name: "${d.name} Humidity"`);
+      lines.push(`      name: "${humKey}"`);
       lines.push(`      id: ${humKey}`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -625,7 +626,7 @@ function generateYAML({ profile, payload }) {
       const pin = a.pin || a.source;
       lines.push('  - platform: adc');
       lines.push(`    pin: ${pin}`);
-      lines.push(`    name: "${a.name}"`);
+      lines.push(`    name: "${a.key}"`);
       lines.push(`    id: ${a.key}`);
       lines.push('    update_interval: 10s');
       lines.push('    on_value:');
@@ -638,7 +639,7 @@ function generateYAML({ profile, payload }) {
       lines.push('  - platform: bh1750');
       if (e.bus_id) lines.push(`    i2c_id: ${e.bus_id}`);
       lines.push(`    address: ${e.address || '0x23'}`);
-      lines.push(`    name: "${e.name}"`);
+      lines.push(`    name: "${e.key}"`);
       lines.push(`    id: ${e.key}`);
       lines.push('    update_interval: 30s');
       lines.push('    on_value:');
@@ -653,7 +654,7 @@ function generateYAML({ profile, payload }) {
       lines.push(`    address: ${e.address || '0x44'}`);
       lines.push('    update_interval: 30s');
       lines.push('    temperature:');
-      lines.push(`      name: "${e.name} Temperature"`);
+      lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -661,7 +662,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.1f", x);');
       lines.push('    humidity:');
-      lines.push(`      name: "${e.name} Humidity"`);
+      lines.push(`      name: "${e.key}_hum"`);
       lines.push(`      id: ${e.key}_hum`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -675,7 +676,7 @@ function generateYAML({ profile, payload }) {
       lines.push(`    address: ${e.address || '0x76'}`);
       lines.push('    update_interval: 60s');
       lines.push('    temperature:');
-      lines.push(`      name: "${e.name} Temperature"`);
+      lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -683,7 +684,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.1f", x);');
       lines.push('    humidity:');
-      lines.push(`      name: "${e.name} Humidity"`);
+      lines.push(`      name: "${e.key}_hum"`);
       lines.push(`      id: ${e.key}_hum`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -691,7 +692,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.1f", x);');
       lines.push('    pressure:');
-      lines.push(`      name: "${e.name} Pressure"`);
+      lines.push(`      name: "${e.key}_press"`);
       lines.push(`      id: ${e.key}_press`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -705,7 +706,7 @@ function generateYAML({ profile, payload }) {
       lines.push(`    address: ${e.address || '0x76'}`);
       lines.push('    update_interval: 60s');
       lines.push('    temperature:');
-      lines.push(`      name: "${e.name} Temperature"`);
+      lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -713,7 +714,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.1f", x);');
       lines.push('    pressure:');
-      lines.push(`      name: "${e.name} Pressure"`);
+      lines.push(`      name: "${e.key}_press"`);
       lines.push(`      id: ${e.key}_press`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -725,7 +726,7 @@ function generateYAML({ profile, payload }) {
       lines.push('  - platform: veml7700');
       if (e.bus_id) lines.push(`    i2c_id: ${e.bus_id}`);
       lines.push(`    address: ${e.address || '0x10'}`);
-      lines.push(`    name: "${e.name}"`);
+      lines.push(`    name: "${e.key}"`);
       lines.push(`    id: ${e.key}`);
       lines.push('    update_interval: 30s');
       lines.push('    on_value:');
@@ -739,7 +740,7 @@ function generateYAML({ profile, payload }) {
       if (e.bus_id) lines.push(`    i2c_id: ${e.bus_id}`);
       lines.push(`    address: ${e.address || '0x40'}`);
       lines.push('    current:');
-      lines.push(`      name: "${e.name} Current"`);
+      lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -747,7 +748,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.3f", x);');
       lines.push('    power:');
-      lines.push(`      name: "${e.name} Power"`);
+      lines.push(`      name: "${e.key}_power"`);
       lines.push(`      id: ${e.key}_power`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -755,7 +756,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.3f", x);');
       lines.push('    bus_voltage:');
-      lines.push(`      name: "${e.name} Voltage"`);
+      lines.push(`      name: "${e.key}_voltage"`);
       lines.push(`      id: ${e.key}_voltage`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -768,7 +769,7 @@ function generateYAML({ profile, payload }) {
       if (e.bus_id) lines.push(`    i2c_id: ${e.bus_id}`);
       lines.push(`    address: ${e.address || '0x5A'}`);
       lines.push('    eco2:');
-      lines.push(`      name: "${e.name} eCO2"`);
+      lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -776,7 +777,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.0f", x);');
       lines.push('    tvoc:');
-      lines.push(`      name: "${e.name} TVOC"`);
+      lines.push(`      name: "${e.key}_tvoc"`);
       lines.push(`      id: ${e.key}_tvoc`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -790,7 +791,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    update_interval: 60s');
       lines.push('    automatic_baseline_calibration: false');
       lines.push('    co2:');
-      lines.push(`      name: "${e.name} CO2"`);
+      lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -798,7 +799,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.0f", x);');
       lines.push('    temperature:');
-      lines.push(`      name: "${e.name} Temperature"`);
+      lines.push(`      name: "${e.key}_temp"`);
       lines.push(`      id: ${e.key}_temp`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -810,7 +811,7 @@ function generateYAML({ profile, payload }) {
       lines.push('  - platform: pzemac');
       if (e.bus_id) lines.push(`    uart_id: ${e.bus_id}`);
       lines.push('    current:');
-      lines.push(`      name: "${e.name} Current"`);
+      lines.push(`      name: "${e.key}_current"`);
       lines.push(`      id: ${e.key}_current`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -818,7 +819,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.3f", x);');
       lines.push('    voltage:');
-      lines.push(`      name: "${e.name} Voltage"`);
+      lines.push(`      name: "${e.key}_voltage"`);
       lines.push(`      id: ${e.key}_voltage`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -826,7 +827,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.1f", x);');
       lines.push('    power:');
-      lines.push(`      name: "${e.name} Power"`);
+      lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -834,7 +835,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.1f", x);');
       lines.push('    energy:');
-      lines.push(`      name: "${e.name} Energy"`);
+      lines.push(`      name: "${e.key}_energy"`);
       lines.push(`      id: ${e.key}_energy`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
@@ -881,7 +882,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '  - platform: dallas_temp',
       `    one_wire_id: ${busId}`,
       `    index: ${dsIndex}`,
-      `    name: "${yamlStr(name)}"`,
+      `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
       '    unit_of_measurement: "°C"',
       '    update_interval: 30s',
@@ -904,7 +905,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       `    model: ${model}`,
       '    update_interval: 30s',
       '    temperature:',
-      `      name: "${yamlStr(name)} Temperature"`,
+      `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -912,7 +913,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '            payload: !lambda |-',
       '              return str_sprintf("%.1f", x);',
       '    humidity:',
-      `      name: "${yamlStr(name)} Humidity"`,
+      `      name: "${yamlStr(humKey)}"`,
       `      id: ${humKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -927,7 +928,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
     const sensorItem = [
       '  - platform: adc',
       `    pin: ${pin}`,
-      `    name: "${yamlStr(name)}"`,
+      `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
       '    update_interval: 10s',
       '    on_value:',
@@ -944,7 +945,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       'binary_sensor:',
       '  - platform: gpio',
       `    pin: ${pin}` ,
-      `    name: "${yamlStr(name)}"`,
+      `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
       '    on_state:',
       '      - mqtt.publish:',
@@ -973,7 +974,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '  - platform: bh1750',
       ...(ensured.busId ? [`    i2c_id: ${ensured.busId}`] : []),
       `    address: ${address || '0x23'}`,
-      `    name: "${yamlStr(name)}"`,
+      `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
       '    update_interval: 30s',
       '    on_value:',
@@ -994,7 +995,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       `    address: ${address || '0x44'}`,
       '    update_interval: 30s',
       '    temperature:',
-      `      name: "${yamlStr(name)} Temperature"`,
+      `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1002,7 +1003,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '            payload: !lambda |-',
       '              return str_sprintf("%.1f", x);',
       '    humidity:',
-      `      name: "${yamlStr(name)} Humidity"`,
+      `      name: "${yamlStr(humKey)}"`,
       `      id: ${humKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1022,7 +1023,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       ...(ensured.busId ? [`    i2c_id: ${ensured.busId}`] : []),
       `    address: ${address || '0x76'}`,
       '    temperature:',
-      `      name: "${yamlStr(name)} Temperature"`,
+      `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1030,7 +1031,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '            payload: !lambda |-',
       '              return str_sprintf("%.1f", x);',
       '    humidity:',
-      `      name: "${yamlStr(name)} Humidity"`,
+      `      name: "${yamlStr(humKey)}"`,
       `      id: ${humKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1038,7 +1039,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '            payload: !lambda |-',
       '              return str_sprintf("%.1f", x);',
       '    pressure:',
-      `      name: "${yamlStr(name)} Pressure"`,
+      `      name: "${yamlStr(pressKey)}"`,
       `      id: ${pressKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1057,7 +1058,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       ...(ensured.busId ? [`    i2c_id: ${ensured.busId}`] : []),
       `    address: ${address || '0x76'}`,
       '    temperature:',
-      `      name: "${yamlStr(name)} Temperature"`,
+      `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1065,7 +1066,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '            payload: !lambda |-',
       '              return str_sprintf("%.1f", x);',
       '    pressure:',
-      `      name: "${yamlStr(name)} Pressure"`,
+      `      name: "${yamlStr(pressKey)}"`,
       `      id: ${pressKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1082,7 +1083,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '  - platform: veml7700',
       ...(ensured.busId ? [`    i2c_id: ${ensured.busId}`] : []),
       `    address: ${address || '0x10'}`,
-      `    name: "${yamlStr(name)}"`,
+      `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
       '    update_interval: 30s',
       '    on_value:',
@@ -1102,7 +1103,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '  - platform: ina219',
       ...(ensured.busId ? [`    i2c_id: ${ensured.busId}`] : []),
       `    address: ${address || '0x40'}`,
-      `    name: "${yamlStr(name)} Current"`,
+      `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
       '    update_interval: 30s',
       '    on_value:',
@@ -1114,7 +1115,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    max_current: 3.2',
       '    shunt_resistance: 0.1',
       '    power:',
-      `      name: "${yamlStr(name)} Power"`,
+      `      name: "${yamlStr(powerKey)}"`,
       `      id: ${powerKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1122,7 +1123,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '            payload: !lambda |-',
       '              return str_sprintf("%.2f", x);',
       '    bus_voltage:',
-      `      name: "${yamlStr(name)} Voltage"`,
+      `      name: "${yamlStr(voltageKey)}"`,
       `      id: ${voltageKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1140,7 +1141,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '  - platform: ccs811',
       ...(ensured.busId ? [`    i2c_id: ${ensured.busId}`] : []),
       `    address: ${address || '0x5A'}`,
-      `    name: "${yamlStr(name)} eCO2"`,
+      `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
       '    update_interval: 30s',
       '    on_value:',
@@ -1149,7 +1150,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '          payload: !lambda |-',
       '            return str_sprintf("%.0f", x);',
       '    tvoc:',
-      `      name: "${yamlStr(name)} TVOC"`,
+      `      name: "${yamlStr(tvocKey)}"`,
       `      id: ${tvocKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1166,7 +1167,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '  - platform: mhz19',
       `    uart_id: ${uartId}`,
       '    co2:',
-      `      name: "${yamlStr(name)} CO2"`,
+      `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1174,7 +1175,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '            payload: !lambda |-',
       '              return str_sprintf("%.0f", x);',
       '    temperature:',
-      `      name: "${yamlStr(name)} Temperature"`,
+      `      name: "${yamlStr(tempKey)}"`,
       `      id: ${tempKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1195,7 +1196,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '  - platform: pzemac',
       `    uart_id: ${uartId}`,
       '    voltage:',
-      `      name: "${yamlStr(name)} Voltage"`,
+      `      name: "${yamlStr(voltageKey)}"`,
       `      id: ${voltageKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1203,7 +1204,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '            payload: !lambda |-',
       '              return str_sprintf("%.1f", x);',
       '    current:',
-      `      name: "${yamlStr(name)} Current"`,
+      `      name: "${yamlStr(currentKey)}"`,
       `      id: ${currentKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1211,7 +1212,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '            payload: !lambda |-',
       '              return str_sprintf("%.3f", x);',
       '    power:',
-      `      name: "${yamlStr(name)} Power"`,
+      `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1219,7 +1220,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '            payload: !lambda |-',
       '              return str_sprintf("%.1f", x);',
       '    energy:',
-      `      name: "${yamlStr(name)} Energy"`,
+      `      name: "${yamlStr(energyKey)}"`,
       `      id: ${energyKey}`,
       '      on_value:',
       '        - mqtt.publish:',
@@ -1251,7 +1252,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    pin:',
       `      number: ${pin}`,
       `      mode: ${pinMode}`,
-      `    name: "${yamlStr(name)}"`,
+      `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
       `    unit_of_measurement: "${unit}"`,
       `    update_interval: ${updateInterval}`,

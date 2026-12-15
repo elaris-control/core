@@ -12,6 +12,8 @@ const {
   HA_DISCOVERY_SUBSCRIPTION,
   isIdentitySensorKey,
   elarisCommandTopic,
+  standardEspHomeStateTopic,
+  standardEspHomeCommandTopic,
 } = require("./mqtt_topics");
 const { normalizeHaStatePayload } = require("./integrations/discovery/ha_discovery");
 
@@ -169,14 +171,37 @@ function classifyMessage(parts, trimmedPayload) {
     const diagKey = String(parts[2] || '').trim().toLowerCase();
     const isIdentityDiag = isIdentitySensorKey(diagKey);
 
-    if (component === 'switch') {
-      return { type: 'esphome_state', deviceId: parts[0] || 'unknown', group: 'state', key: parts[2], diagKey, isIdentityDiag, looksInteresting };
+    if (component === 'switch' || component === 'number') {
+      const deviceId = parts[0] || 'unknown';
+      const key = parts[2];
+      return {
+        type: 'esphome_state',
+        deviceId,
+        group: 'state',
+        key,
+        component,
+        stateTopic: standardEspHomeStateTopic(deviceId, component, key),
+        commandTopic: standardEspHomeCommandTopic(deviceId, component, key),
+        diagKey,
+        isIdentityDiag,
+        looksInteresting,
+      };
     }
-    if (component === 'binary_sensor') {
-      return { type: 'esphome_state', deviceId: parts[0] || 'unknown', group: 'tele', key: parts[2], diagKey, isIdentityDiag, looksInteresting };
-    }
-    if (component === 'sensor' || component === 'text_sensor') {
-      return { type: 'esphome_state', deviceId: parts[0] || 'unknown', group: 'tele', key: parts[2], diagKey, isIdentityDiag, looksInteresting };
+    if (component === 'binary_sensor' || component === 'sensor' || component === 'text_sensor') {
+      const deviceId = parts[0] || 'unknown';
+      const key = parts[2];
+      return {
+        type: 'esphome_state',
+        deviceId,
+        group: 'tele',
+        key,
+        component,
+        stateTopic: standardEspHomeStateTopic(deviceId, component, key),
+        commandTopic: null,
+        diagKey,
+        isIdentityDiag,
+        looksInteresting,
+      };
     }
   }
 
@@ -364,7 +389,7 @@ function initMQTT({ url = "mqtt://localhost:1883", dbApi, broadcast, solarAuto =
     }
 
     if (msgType === 'esphome_state') {
-      const { deviceId, group, key, diagKey, isIdentityDiag } = classification;
+      const { deviceId, group, key, component, stateTopic, commandTopic, diagKey, isIdentityDiag } = classification;
       let known = typeof dbApi.findEspHomeRegistry === 'function' ? dbApi.findEspHomeRegistry(deviceId) : null;
       if (!known) {
         if (!isStandardAutodiscoverEnabled(dbApi)) {
@@ -425,7 +450,10 @@ function initMQTT({ url = "mqtt://localhost:1883", dbApi, broadcast, solarAuto =
 
       let resolvedDeviceId = deviceId;
       if (!skipPendingDiscovery) {
-        const noteResult = dbApi.noteDeviceAndMaybePendingIO({ deviceId, group, key, value: payload, ts, retained, allowRetained: true });
+        const noteResult = dbApi.noteDeviceAndMaybePendingIO({
+          deviceId, group, key, value: payload, ts, retained, allowRetained: true,
+          commandTopic: commandTopic || null, stateTopic: stateTopic || null, component: component || null,
+        });
         resolvedDeviceId = noteResult?.deviceId || deviceId;
         mqttDebug('standard_state_processed', { deviceId, resolvedDeviceId, group, key, retained, result: noteResult?.reason || null, pending: !!noteResult?.ok });
       }

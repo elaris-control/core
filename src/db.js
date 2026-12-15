@@ -549,9 +549,19 @@ db.exec(`
     LIMIT 1
   `);
   const upsertPendingIO = db.prepare(`
-    INSERT INTO pending_io (device_id, key, group_name, source, first_seen, last_seen, last_value)
-    VALUES (@device_id, @key, @group_name, @source, @ts, @ts, @last_value)
-    ON CONFLICT(device_id, group_name, key) DO UPDATE SET last_seen=excluded.last_seen, last_value=excluded.last_value, source=COALESCE(excluded.source, pending_io.source)
+    INSERT INTO pending_io
+      (device_id, key, group_name, source, first_seen, last_seen, last_value,
+       command_topic, state_topic, ha_component)
+    VALUES
+      (@device_id, @key, @group_name, @source, @ts, @ts, @last_value,
+       @command_topic, @state_topic, @ha_component)
+    ON CONFLICT(device_id, group_name, key) DO UPDATE SET
+      last_seen=excluded.last_seen,
+      last_value=excluded.last_value,
+      source=COALESCE(excluded.source, pending_io.source),
+      command_topic=COALESCE(pending_io.command_topic, excluded.command_topic),
+      state_topic=COALESCE(pending_io.state_topic, excluded.state_topic),
+      ha_component=COALESCE(pending_io.ha_component, excluded.ha_component)
   `);
   // Full pending row (keeps discovery metadata). Used by normalizePendingRowsForDevice so
   // canonicalisation never drops command_topic / state_topic / ha_* columns.
@@ -798,7 +808,7 @@ db.exec(`
     return { ok: true, io_id: info.lastInsertRowid };
   }
 
-  function noteDeviceAndMaybePendingIO({ deviceId, group, key, value, ts, retained, allowRetained = false, source = null, boardProfileId = null }) {
+  function noteDeviceAndMaybePendingIO({ deviceId, group, key, value, ts, retained, allowRetained = false, source = null, boardProfileId = null, commandTopic = null, stateTopic = null, component = null }) {
   if (retained && !allowRetained) return { ok: false, reason: 'retained_ignored', deviceId: resolveDeviceId(deviceId) };
 
   const rawGroup = String(group || '').trim().toLowerCase();
@@ -815,7 +825,17 @@ db.exec(`
   }
   if (isBlockedIO.get(deviceId, finalGroup, finalKey)) return { ok: false, reason: 'blocked', deviceId };
 
-  upsertPendingIO.run({ device_id: deviceId, key: finalKey, group_name: finalGroup, source: canonical.source || null, ts, last_value: value });
+  upsertPendingIO.run({
+    device_id: deviceId,
+    key: finalKey,
+    group_name: finalGroup,
+    source: canonical.source || null,
+    ts,
+    last_value: value,
+    command_topic: commandTopic || null,
+    state_topic: stateTopic || null,
+    ha_component: component || null,
+  });
   normalizePendingRowsForDevice(deviceId);
   return { ok: true, reason: 'pending_upserted', canonical, deviceId };
 }
@@ -828,6 +848,8 @@ db.exec(`
 
   function noteDeviceConfig({ deviceId, config, ts, retained }) {
     deviceId = resolveDeviceId(deviceId);
+    // (entities from config use the canonical ELARIS keys; standard-topic discovery
+    // uses the same keys from the generator so both paths collapse into one pending row)
     if (!config || !deviceId) return;
     ensureDeviceAssigned(deviceId);
     const entities = Array.isArray(config.entities) ? config.entities : [];
@@ -842,7 +864,17 @@ db.exec(`
       if (isApprovedIO.get(deviceId, canonical.group_name, canonical.key)) continue;
       if (canonical.port_id && findApprovedIOByPath.get(deviceId, canonical.port_id, canonical.source || canonical.port_id, canonical.port_id)) continue;
       if (isBlockedIO.get(deviceId, canonical.group_name, canonical.key)) continue;
-      upsertPendingIO.run({ device_id: deviceId, key: canonical.key, group_name: canonical.group_name, source: canonical.source || null, ts, last_value: null });
+      upsertPendingIO.run({
+        device_id: deviceId,
+        key: canonical.key,
+        group_name: canonical.group_name,
+        source: canonical.source || null,
+        ts,
+        last_value: null,
+        command_topic: null,
+        state_topic: null,
+        ha_component: null,
+      });
     }
 
     // Mark IOs that no longer appear in the device config as stale
@@ -1138,6 +1170,9 @@ db.exec(`
         key: canonical.key,
         ts,
         last_value: null,
+        command_topic: null,
+        state_topic: null,
+        ha_component: null,
       });
     }
     normalizePendingRowsForDevice(deviceId);
@@ -1243,6 +1278,21 @@ db.exec(`
   // update the card — so no message can land in the gap between the two steps.
   function renameEspHomeDevice(oldName, newName) {
     return renameDevice(db, resolveDeviceId(oldName), newName);
+  }
+
+  // Display-only rename: changes the card label (friendly_name) and never touches the
+  // transport identity (name/device_id, mqtt_topic_root, command_topic, state_topic),
+  // so MQTT routing and outbound commands stay exactly the same.
+  function setDeviceDisplayName(deviceId, friendlyName) {
+    const id = resolveDeviceId(deviceId);
+    const label = String(friendlyName == null ? '' : friendlyName).trim().slice(0, 120);
+    if (!id) return { ok: false, error: 'missing_device' };
+    const row = getEspHomeByName.get(id);
+    if (!row) return { ok: false, error: 'device_not_found' };
+    const value = label || String(row.name || '').trim();
+    db.prepare(`UPDATE esphome_devices SET friendly_name=?, updated_at=? WHERE id=?`)
+      .run(value, new Date().toISOString(), row.id);
+    return { ok: true, device_id: row.name, friendly_name: value };
   }
 
   function _repointEsphomeChildren(canonicalId, dupIds) {
@@ -1521,6 +1571,7 @@ db.exec(`
     resolveDeviceId,
     renameDeviceIdRows: (from, to) => renameDeviceIdRows(db, from, to),
     renameEspHomeDevice,
+    setDeviceDisplayName,
     updateEspHomeIdentity,
     purgeEsphomeSameMacDuplicates,
     purgeOrphanEspHomeArtifacts,

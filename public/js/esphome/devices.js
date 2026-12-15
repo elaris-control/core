@@ -328,6 +328,26 @@ async function removeOrphanedIO(btn) {
   }
 }
 
+async function renameInstallerDevice(id) {
+  var d = installerDevices.find(function(x) { return Number(x.id) === Number(id); });
+  if (!d || !d.name) return;
+  var current = d.friendly_name || d.name || '';
+  var next = prompt('Display name (label only — MQTT topics and commands stay unchanged):', current);
+  if (next === null) return;
+  next = String(next).trim();
+  if (!next || next === current) return;
+  try {
+    await api('/devices/' + encodeURIComponent(d.name), {
+      method: 'PATCH',
+      body: JSON.stringify({ friendly_name: next })
+    });
+    if (typeof toast === 'function') toast('Display name updated');
+    await loadInstallerDevices();
+  } catch (e) {
+    alert('Rename failed: ' + e.message);
+  }
+}
+
 async function forgetInstallerDevice(id) {
   if (!id) return;
   var ok = confirm('Purge this ESPHome card from the whole system? This deletes the card, IOs, pending/blocked rows, cached state, generated YAML/configs, jobs, related events, and clears retained MQTT topics for the device.');
@@ -441,6 +461,7 @@ function renderSavedPanel() {
             '<div style="font-size:10px;color:var(--muted2)">' + escHtml(formatInstallerSeenText(d)) + (d._mergedCount > 1 ? (' • merged ' + d._mergedCount + ' records') : '') + '</div>' +
             '<div style="display:flex;gap:6px;align-items:center">' +
               '<button type="button" class="btn" style="padding:3px 8px;font-size:10px" onclick="loadDeviceRecord(' + Number(d.id) + ')">Use</button>' +
+              '<button type="button" class="btn" style="padding:3px 8px;font-size:10px" onclick="renameInstallerDevice(' + Number(d.id) + ')" title="Change display label only">Rename</button>' +
               (isExternalNativeDevice(d) ? '<button type="button" class="btn" style="padding:3px 8px;font-size:10px" onclick="probeInstallerNative(' + Number(d.id) + ')">Probe native</button><button type="button" class="btn" style="padding:3px 8px;font-size:10px" onclick="connectInstallerNative(' + Number(d.id) + ')">Connect</button><button type="button" class="btn" style="padding:3px 8px;font-size:10px" onclick="setInstallerDeviceManaged(' + Number(d.id) + ',' + (Number(d.read_only || 0) === 1 ? 'true' : 'false') + ')">' + (Number(d.read_only || 0) === 1 ? 'Adopt' : 'Read-only') + '</button>' : '') +
               '<button type="button" class="btn" style="padding:3px 8px;font-size:10px" onclick="forgetInstallerDevice(' + Number(d.id) + ')">Purge</button>' +
             '</div>' +

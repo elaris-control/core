@@ -31,6 +31,26 @@ function initDevicesRoutes({ dbApi, mqttApi, engine, access, requireEngineerAcce
     res.json({ deviceId: req.params.id, io: dbApi.listIOByDevice.all(req.params.id) });
   });
 
+  // Display-only rename: updates the card label (friendly_name). The transport identity
+  // (name/device_id, mqtt_topic_root, command/state topics) stays untouched so existing
+  // readings and outbound commands keep working.
+  router.patch('/:id', requireEngineerAccess, (req, res) => {
+    const body = req.body || {};
+    if (body.friendly_name === undefined) {
+      return res.status(400).json({ ok: false, error: 'missing_friendly_name' });
+    }
+    let deviceId = String(req.params.id || '').trim();
+    try { if (typeof dbApi.resolveDeviceId === 'function') deviceId = dbApi.resolveDeviceId(deviceId); } catch (_) {}
+    if (!requireDeviceAccess(req, res, deviceId)) return;
+    try {
+      const out = dbApi.setDeviceDisplayName(deviceId, body.friendly_name);
+      if (!out.ok) return res.status(out.error === 'device_not_found' ? 404 : 400).json(out);
+      res.json({ ...out, display_only: true });
+    } catch (e) {
+      res.status(400).json({ ok: false, error: String(e?.message || e) });
+    }
+  });
+
   router.post('/:id/command', requireEngineerAccess, (req, res) => {
     if (!requireDeviceAccess(req, res, req.params.id)) return;
     const { key, value } = req.body || {};

@@ -36,6 +36,34 @@ describe('ESPHome generator / overrides', () => {
     expect(yaml).toContain('address: 0x23');
     expect(yaml).toContain('platform: sht3xd');
     expect(yaml).toContain('address: 0x44');
+    // Canonical naming: ESPHome entity names use the ELARIS keys so standard MQTT
+    // slugs match the ELARIS config keys and discovery cannot create duplicates.
+    expect(yaml).toContain('name: "temp_top"');
+    expect(yaml).toContain('name: "temp_bottom"');
+    expect(yaml).toContain('name: "lux_1"');
+    expect(yaml).toContain('name: "climate_1"');
+    expect(yaml).toContain('name: "climate_1_hum"');
+    expect(yaml).not.toContain('name: "Top Temp"');
+    // Config publish must be a single-line retained payload (no folded block).
+    expect(yaml).toContain('retain: true');
+    expect(yaml).toContain('payload: \'{"device"');
+  });
+
+  it('uses canonical relay/DI keys as ESPHome entity names', () => {
+    const profile = {
+      id: 'kincony_kc868_a16', label: 'KC868-A16', board: 'esp32dev', platform: 'esp32',
+      frameworkDefault: 'esp-idf', pcf8574: [{ id: 'outputs_1_8', address: '0x24' }, { id: 'inputs_1_8', address: '0x22' }],
+    };
+    const yaml = generateYAML({ profile, payload: {
+      device_name: 'Test Node', framework: 'esp-idf', transport: 'wifi', network_mode: 'wifi',
+      wifi_ssid: 'ssid', wifi_pass: 'pass', mqtt_host: '192.168.1.2',
+      entities: [
+        { key: 'relay_1', name: 'Relay 1', type: 'relay', source: 'OUT1', _resolvedExpander: { pcf8574: 'outputs_1_8', number: 0, mode: 'OUTPUT', inverted: true } },
+        { key: 'di_1', name: 'DI 1', type: 'di', source: 'IN1', _resolvedExpander: { pcf8574: 'inputs_1_8', number: 0, mode: 'INPUT', inverted: true } },
+      ],
+    } });
+    expect(yaml).toContain('name: "relay_1"');
+    expect(yaml).toContain('name: "di_1"');
   });
 
   it('applies device / wifi / mqtt overrides into existing YAML', () => {
