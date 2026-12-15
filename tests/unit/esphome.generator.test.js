@@ -66,6 +66,20 @@ describe('ESPHome generator / overrides', () => {
     expect(yaml).toContain('name: "di_1"');
   });
 
+  it('maps a *_temp sht3x key to a compact *_hum key everywhere', () => {
+    const profile = { id: 'p', label: 'P', board: 'esp32dev', platform: 'esp32', frameworkDefault: 'esp-idf', i2c: { sda: 4, scl: 5, id: 'bus_a' } };
+    const yaml = generateYAML({ profile, payload: {
+      device_name: 'sensor-node', framework: 'esp-idf', transport: 'wifi', network_mode: 'wifi',
+      wifi_ssid: 'ssid', wifi_pass: 'pass', mqtt_host: '192.168.1.2',
+      entities: [{ key: 'sht3x_temp', name: 'SHT3x', type: 'sht3x', bus_id: 'bus_a', address: '0x44' }],
+    } });
+    expect(yaml).toContain('name: "sht3x_temp"');
+    expect(yaml).toContain('name: "sht3x_hum"');
+    expect(yaml).toContain('topic: "elaris/sensor-node/tele/sht3x_hum"');
+    expect(yaml).toContain('"key":"sht3x_hum"');
+    expect(yaml).not.toContain('sht3x_temp_hum');
+  });
+
   it('applies device / wifi / mqtt overrides into existing YAML', () => {
     const base = `esphome:\n  name: \"old_name\"\n  friendly_name: \"old_name\"\n\nwifi:\n  ssid: \"old_ssid\"\n  password: \"old_pass\"\n\nmqtt:\n  broker: 10.0.0.1\n`;
     const out = applyYamlOverrides(base, {

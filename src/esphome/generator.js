@@ -13,6 +13,13 @@ function yamlStr(s) {
 const I2C_ENTITY_TYPES = ['bh1750', 'sht3x', 'bme280', 'bmp280', 'veml7700', 'ina219', 'ccs811'];
 const UART_ENTITY_TYPES = ['mhz19', 'pzem004t'];
 
+// Humidity key for a temperature key. Keeps `sht3x_temp` -> `sht3x_hum`
+// (instead of `sht3x_temp_hum`) while preserving the plain `${key}_hum` form.
+function humidityKey(key) {
+  const k = String(key || '');
+  return /_temp$/i.test(k) ? `${k.slice(0, -5)}_hum` : `${k}_hum`;
+}
+
 function discoveryEntries(entity) {
   const type = String(entity?.type || '').toLowerCase();
   if (!entity || !entity.key) return [];
@@ -25,7 +32,7 @@ function discoveryEntries(entity) {
   if (type === 'sht3x') {
     return [
       { key: entity.key, group: 'tele', type: 'sensor', name: `${entity.name} Temperature`, unit: '°C', device_class: 'temperature' },
-      { key: `${entity.key}_hum`, group: 'tele', type: 'sensor', name: `${entity.name} Humidity`, unit: '%', device_class: 'humidity' },
+      { key: humidityKey(entity.key), group: 'tele', type: 'sensor', name: `${entity.name} Humidity`, unit: '%', device_class: 'humidity' },
     ];
   }
   if (type === 'bme280') {
@@ -649,6 +656,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            return str_sprintf("%.0f", x);');
     });
     shts.forEach((e) => {
+      const humKey = humidityKey(e.key);
       lines.push('  - platform: sht3xd');
       if (e.bus_id) lines.push(`    i2c_id: ${e.bus_id}`);
       lines.push(`    address: ${e.address || '0x44'}`);
@@ -662,11 +670,11 @@ function generateYAML({ profile, payload }) {
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.1f", x);');
       lines.push('    humidity:');
-      lines.push(`      name: "${e.key}_hum"`);
-      lines.push(`      id: ${e.key}_hum`);
+      lines.push(`      name: "${humKey}"`);
+      lines.push(`      id: ${humKey}`);
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
-      lines.push(`            topic: "elaris/${sname}/tele/${e.key}_hum"`);
+      lines.push(`            topic: "elaris/${sname}/tele/${humKey}"`);
       lines.push('            payload: !lambda |-');
       lines.push('              return str_sprintf("%.1f", x);');
     });
@@ -988,7 +996,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
   } else if (type === 'sht3x') {
     const ensured = _ensureI2cBlock(result, sda || 'GPIO21', scl || 'GPIO22', entity.bus_id);
     result = ensured.yamlText;
-    const humKey = key + '_hum';
+    const humKey = humidityKey(key);
     const sensorItem = [
       '  - platform: sht3xd',
       ...(ensured.busId ? [`    i2c_id: ${ensured.busId}`] : []),
