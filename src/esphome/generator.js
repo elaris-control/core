@@ -117,9 +117,12 @@ function peripheralDiscoveryEntities(entity) {
 function buildI2cBusDefs(profile, entities) {
   const defs = [];
   const seen = new Set();
+  const normPin = (v) => String(v == null ? '' : v).trim().replace(/^gpio/i, '');
   const useIds = new Set((entities || []).filter((e) => I2C_ENTITY_TYPES.includes(String(e.type || '').toLowerCase())).map((e) => String(e.bus_id || '').trim()).filter(Boolean));
   const push = (id, sda, scl) => {
-    const key = `${id || ''}|${sda || ''}|${scl || ''}`;
+    // Profile buses use numbers (4/5) while board-port lookups may use GPIO labels
+    // (GPIO4/GPIO5); normalize before deduping so the same bus is never emitted twice.
+    const key = `${String(id || '').trim()}|${normPin(sda)}|${normPin(scl)}`;
     if (seen.has(key)) return;
     seen.add(key);
     defs.push({ id, sda, scl });

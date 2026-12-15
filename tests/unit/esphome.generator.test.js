@@ -47,6 +47,9 @@ describe('ESPHome generator / overrides', () => {
     // Config publish must be a single-line retained payload (no folded block).
     expect(yaml).toContain('retain: true');
     expect(yaml).toContain('payload: \'{"device"');
+    // Profile i2c (numeric pins) and board-port lookup (GPIO labels) must not
+    // produce a duplicate bus definition.
+    expect((yaml.match(/- id: bus_a/g) || []).length).toBe(1);
   });
 
   it('uses canonical relay/DI keys as ESPHome entity names', () => {
