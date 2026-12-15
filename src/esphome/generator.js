@@ -585,6 +585,7 @@ function generateYAML({ profile, payload }) {
       // Standard ESPHome MQTT slug must equal the ELARIS key so discovery cannot duplicate entities.
       lines.push(`    name: "${r.key}"`);
       lines.push(`    id: ${r.key}`);
+      lines.push('    internal: true');
       lines.push(...pinLines(r));
       lines.push('    restore_mode: RESTORE_DEFAULT_OFF');
       lines.push('    on_turn_on:');
@@ -607,6 +608,7 @@ function generateYAML({ profile, payload }) {
       lines.push('  - platform: gpio');
       lines.push(`    name: "${d.key}"`);
       lines.push(`    id: ${d.key}`);
+      lines.push('    internal: true');
       lines.push(...pinLines(d));
       lines.push('    on_state:');
       lines.push('      - mqtt.publish:');
@@ -632,6 +634,7 @@ function generateYAML({ profile, payload }) {
       lines.push(`    index: ${i}`);
       lines.push(`    name: "${s.key}"`);
       lines.push(`    id: ${s.key}`);
+      lines.push('    internal: true');
       lines.push('    unit_of_measurement: "°C"');
       lines.push('    update_interval: 30s');
       lines.push('    on_value:');
@@ -651,6 +654,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    temperature:');
       lines.push(`      name: "${d.key}"`);
       lines.push(`      id: ${d.key}`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${d.key}"`);
@@ -659,6 +663,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    humidity:');
       lines.push(`      name: "${humKey}"`);
       lines.push(`      id: ${humKey}`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${humKey}"`);
@@ -671,6 +676,7 @@ function generateYAML({ profile, payload }) {
       lines.push(`    pin: ${pin}`);
       lines.push(`    name: "${a.key}"`);
       lines.push(`    id: ${a.key}`);
+      lines.push('    internal: true');
       lines.push('    update_interval: 10s');
       lines.push('    on_value:');
       lines.push('      - mqtt.publish:');
@@ -684,6 +690,7 @@ function generateYAML({ profile, payload }) {
       lines.push(`    address: ${e.address || '0x23'}`);
       lines.push(`    name: "${e.key}"`);
       lines.push(`    id: ${e.key}`);
+      lines.push('    internal: true');
       lines.push('    update_interval: 30s');
       lines.push('    on_value:');
       lines.push('      - mqtt.publish:');
@@ -700,6 +707,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    temperature:');
       lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}"`);
@@ -708,6 +716,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    humidity:');
       lines.push(`      name: "${humKey}"`);
       lines.push(`      id: ${humKey}`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${humKey}"`);
@@ -722,6 +731,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    temperature:');
       lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}"`);
@@ -730,6 +740,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    humidity:');
       lines.push(`      name: "${e.key}_hum"`);
       lines.push(`      id: ${e.key}_hum`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}_hum"`);
@@ -738,6 +749,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    pressure:');
       lines.push(`      name: "${e.key}_press"`);
       lines.push(`      id: ${e.key}_press`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}_press"`);
@@ -752,6 +764,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    temperature:');
       lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}"`);
@@ -760,6 +773,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    pressure:');
       lines.push(`      name: "${e.key}_press"`);
       lines.push(`      id: ${e.key}_press`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}_press"`);
@@ -772,6 +786,7 @@ function generateYAML({ profile, payload }) {
       lines.push(`    address: ${e.address || '0x10'}`);
       lines.push(`    name: "${e.key}"`);
       lines.push(`    id: ${e.key}`);
+      lines.push('    internal: true');
       lines.push('    update_interval: 30s');
       lines.push('    on_value:');
       lines.push('      - mqtt.publish:');
@@ -786,6 +801,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    current:');
       lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}"`);
@@ -794,6 +810,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    power:');
       lines.push(`      name: "${e.key}_power"`);
       lines.push(`      id: ${e.key}_power`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}_power"`);
@@ -802,6 +819,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    bus_voltage:');
       lines.push(`      name: "${e.key}_voltage"`);
       lines.push(`      id: ${e.key}_voltage`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}_voltage"`);
@@ -815,6 +833,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    eco2:');
       lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}"`);
@@ -823,6 +842,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    tvoc:');
       lines.push(`      name: "${e.key}_tvoc"`);
       lines.push(`      id: ${e.key}_tvoc`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}_tvoc"`);
@@ -837,6 +857,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    co2:');
       lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}"`);
@@ -845,6 +866,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    temperature:');
       lines.push(`      name: "${e.key}_temp"`);
       lines.push(`      id: ${e.key}_temp`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}_temp"`);
@@ -857,6 +879,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    current:');
       lines.push(`      name: "${e.key}_current"`);
       lines.push(`      id: ${e.key}_current`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}_current"`);
@@ -865,6 +888,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    voltage:');
       lines.push(`      name: "${e.key}_voltage"`);
       lines.push(`      id: ${e.key}_voltage`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}_voltage"`);
@@ -873,6 +897,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    power:');
       lines.push(`      name: "${e.key}"`);
       lines.push(`      id: ${e.key}`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}"`);
@@ -881,6 +906,7 @@ function generateYAML({ profile, payload }) {
       lines.push('    energy:');
       lines.push(`      name: "${e.key}_energy"`);
       lines.push(`      id: ${e.key}_energy`);
+      lines.push('      internal: true');
       lines.push('      on_value:');
       lines.push('        - mqtt.publish:');
       lines.push(`            topic: "elaris/${sname}/tele/${e.key}_energy"`);
@@ -928,6 +954,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       `    index: ${dsIndex}`,
       `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
+      '    internal: true',
       '    unit_of_measurement: "°C"',
       '    update_interval: 30s',
       '    on_value:',
@@ -951,6 +978,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    temperature:',
       `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${key}"`,
@@ -959,6 +987,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    humidity:',
       `      name: "${yamlStr(humKey)}"`,
       `      id: ${humKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${humKey}"`,
@@ -974,6 +1003,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       `    pin: ${pin}`,
       `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
+      '    internal: true',
       '    update_interval: 10s',
       '    on_value:',
       '      - mqtt.publish:',
@@ -991,6 +1021,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       `    pin: ${pin}` ,
       `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
+      '    internal: true',
       '    on_state:',
       '      - mqtt.publish:',
       `          topic: "elaris/${deviceSafeName}/tele/${key}"`,
@@ -1020,6 +1051,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       `    address: ${address || '0x23'}`,
       `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
+      '    internal: true',
       '    update_interval: 30s',
       '    on_value:',
       '      - mqtt.publish:',
@@ -1041,6 +1073,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    temperature:',
       `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${key}"`,
@@ -1049,6 +1082,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    humidity:',
       `      name: "${yamlStr(humKey)}"`,
       `      id: ${humKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${humKey}"`,
@@ -1069,6 +1103,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    temperature:',
       `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${key}"`,
@@ -1077,6 +1112,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    humidity:',
       `      name: "${yamlStr(humKey)}"`,
       `      id: ${humKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${humKey}"`,
@@ -1085,6 +1121,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    pressure:',
       `      name: "${yamlStr(pressKey)}"`,
       `      id: ${pressKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${pressKey}"`,
@@ -1104,6 +1141,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    temperature:',
       `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${key}"`,
@@ -1112,6 +1150,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    pressure:',
       `      name: "${yamlStr(pressKey)}"`,
       `      id: ${pressKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${pressKey}"`,
@@ -1129,6 +1168,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       `    address: ${address || '0x10'}`,
       `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
+      '    internal: true',
       '    update_interval: 30s',
       '    on_value:',
       '      - mqtt.publish:',
@@ -1149,6 +1189,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       `    address: ${address || '0x40'}`,
       `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
+      '    internal: true',
       '    update_interval: 30s',
       '    on_value:',
       '      - mqtt.publish:',
@@ -1161,6 +1202,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    power:',
       `      name: "${yamlStr(powerKey)}"`,
       `      id: ${powerKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${powerKey}"`,
@@ -1169,6 +1211,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    bus_voltage:',
       `      name: "${yamlStr(voltageKey)}"`,
       `      id: ${voltageKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${voltageKey}"`,
@@ -1187,6 +1230,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       `    address: ${address || '0x5A'}`,
       `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
+      '    internal: true',
       '    update_interval: 30s',
       '    on_value:',
       '      - mqtt.publish:',
@@ -1196,6 +1240,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    tvoc:',
       `      name: "${yamlStr(tvocKey)}"`,
       `      id: ${tvocKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${tvocKey}"`,
@@ -1213,6 +1258,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    co2:',
       `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${key}"`,
@@ -1221,6 +1267,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    temperature:',
       `      name: "${yamlStr(tempKey)}"`,
       `      id: ${tempKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${tempKey}"`,
@@ -1242,6 +1289,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    voltage:',
       `      name: "${yamlStr(voltageKey)}"`,
       `      id: ${voltageKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${voltageKey}"`,
@@ -1250,6 +1298,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    current:',
       `      name: "${yamlStr(currentKey)}"`,
       `      id: ${currentKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${currentKey}"`,
@@ -1258,6 +1307,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    power:',
       `      name: "${yamlStr(key)}"`,
       `      id: ${key}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${key}"`,
@@ -1266,6 +1316,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       '    energy:',
       `      name: "${yamlStr(energyKey)}"`,
       `      id: ${energyKey}`,
+      '      internal: true',
       '      on_value:',
       '        - mqtt.publish:',
       `            topic: "elaris/${deviceSafeName}/tele/${energyKey}"`,
@@ -1298,6 +1349,7 @@ function addPeripheralToYaml(yamlText, deviceSafeName, entity, opts = {}) {
       `      mode: ${pinMode}`,
       `    name: "${yamlStr(key)}"`,
       `    id: ${key}`,
+      '    internal: true',
       `    unit_of_measurement: "${unit}"`,
       `    update_interval: ${updateInterval}`,
       ...filterLines,

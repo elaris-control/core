@@ -44,6 +44,9 @@ describe('ESPHome generator / overrides', () => {
     expect(yaml).toContain('name: "climate_1"');
     expect(yaml).toContain('name: "climate_1_hum"');
     expect(yaml).not.toContain('name: "Top Temp"');
+    // Single publish channel: non-identity entities are internal so ESPHome does not
+    // auto-publish standard state topics; only the explicit ELARIS mqtt.publish remains.
+    expect((yaml.match(/internal: true/g) || []).length).toBe(5);
     // Config publish must be a single-line retained payload (no folded block).
     expect(yaml).toContain('retain: true');
     expect(yaml).toContain('payload: \'{"device"');
@@ -69,6 +72,7 @@ describe('ESPHome generator / overrides', () => {
     } });
     expect(yaml).toContain('name: "relay_1"');
     expect(yaml).toContain('name: "di_1"');
+    expect((yaml.match(/internal: true/g) || []).length).toBe(2);
   });
 
   it('maps a *_temp sht3x key to a compact *_hum key everywhere', () => {
