@@ -7,7 +7,10 @@
 > command topics for `switch` and `number` (components with unambiguous ON/OFF or numeric payloads;
 > other standard components without a safe payload contract are not auto-controlled); card rename
 > updates `friendly_name` only; retained-topics helper lives at `/api/esphome/retained-topics`
-> (`GET` preview, `POST .../clear`) and in Admin → Runtime → Broker Retained Topics Helper.
+> (`GET` preview, `POST .../clear` with required `prefix`, server-side prefix containment check,
+> `dry_run: true` preview and explicit `confirm: true`) and in Admin → Runtime → Broker Retained
+> Topics Helper. sht3x humidity keys are collision-allocated (`sht3x_temp` → `sht3x_hum` only when
+> free, otherwise `${key}_hum`).
 
 ## Failure modes observed in real hardware test (2026-12-15)
 

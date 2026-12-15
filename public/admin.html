@@ -1524,9 +1524,19 @@ async function clearSelectedBrokerRetained() {
     .filter(Boolean)
     .map((t) => t.topic);
   if (!selected.length) { toast('Select at least one topic first', 'err'); return; }
-  if (!confirm('Clear ' + selected.length + ' retained topic' + (selected.length !== 1 ? 's' : '') + ' from the broker? This cannot be undone.')) return;
+  const prefix = String((document.getElementById('retainedPrefix') || {}).value || '').trim();
+  if (!prefix) { toast('Enter the prefix first', 'err'); return; }
   try {
-    const d = await api('/esphome/retained-topics/clear', { method: 'POST', body: JSON.stringify({ topics: selected }) });
+    const preview = await api('/esphome/retained-topics/clear', {
+      method: 'POST',
+      body: JSON.stringify({ prefix, topics: selected, dry_run: true })
+    });
+    const count = Number(preview.count || preview.would_clear && preview.would_clear.length || selected.length);
+    if (!confirm('Clear ' + count + ' retained topic' + (count !== 1 ? 's' : '') + ' from the broker under prefix "' + prefix + '"? This cannot be undone.')) return;
+    const d = await api('/esphome/retained-topics/clear', {
+      method: 'POST',
+      body: JSON.stringify({ prefix, topics: selected, confirm: true })
+    });
     toast('✓ Cleared ' + Number(d.cleared || 0) + ' retained topic' + (Number(d.cleared || 0) !== 1 ? 's' : ''));
     await loadBrokerRetained();
   } catch (e) {

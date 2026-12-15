@@ -27,6 +27,14 @@ function isSafeTopic(topic) {
   return true;
 }
 
+function topicMatchesPrefix(topic, prefix) {
+  const p = normalizeRetainedPrefix(prefix);
+  const t = String(topic == null ? '' : topic).trim();
+  if (!p || !isSafeTopic(t)) return false;
+  if (p === '#') return true;
+  return t === p || t.startsWith(`${p}/`);
+}
+
 function connectClient({ url, mqttOptions, mqttImpl }) {
   const impl = mqttImpl || mqttDefault;
   return impl.connect(url, {
@@ -75,12 +83,16 @@ function listRetainedTopics({ url, prefix, timeoutMs = 900, mqttOptions, mqttImp
   });
 }
 
-function clearRetainedTopics({ url, topics, mqttOptions, mqttImpl, settleMs = 250 } = {}) {
+function clearRetainedTopics({ url, topics, prefix, mqttOptions, mqttImpl, settleMs = 250 } = {}) {
+  const normalizedPrefix = normalizeRetainedPrefix(prefix);
+  if (!normalizedPrefix) return Promise.reject(new Error('invalid_prefix'));
   const list = Array.isArray(topics) ? Array.from(new Set(topics.map((t) => String(t == null ? '' : t).trim()))) : [];
   if (!list.length) return Promise.reject(new Error('topics_required'));
   if (list.length > 1000) return Promise.reject(new Error('too_many_topics'));
   const bad = list.find((t) => !isSafeTopic(t));
   if (bad) return Promise.reject(new Error('invalid_topic'));
+  const outside = list.find((t) => !topicMatchesPrefix(t, normalizedPrefix));
+  if (outside) return Promise.reject(new Error('topic_outside_prefix'));
   return new Promise((resolve, reject) => {
     let settled = false;
     const client = connectClient({ url, mqttOptions, mqttImpl });
@@ -109,4 +121,4 @@ function clearRetainedTopics({ url, topics, mqttOptions, mqttImpl, settleMs = 25
   });
 }
 
-module.exports = { normalizeRetainedPrefix, isSafeTopic, listRetainedTopics, clearRetainedTopics };
+module.exports = { normalizeRetainedPrefix, isSafeTopic, topicMatchesPrefix, listRetainedTopics, clearRetainedTopics };

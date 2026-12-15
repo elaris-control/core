@@ -85,6 +85,32 @@ describe('ESPHome generator / overrides', () => {
     expect(yaml).not.toContain('sht3x_temp_hum');
   });
 
+  it('avoids humidity key collisions when both garage and garage_temp sht3x sensors exist', () => {
+    const profile = { id: 'p', label: 'P', board: 'esp32dev', platform: 'esp32', frameworkDefault: 'esp-idf', i2c: { sda: 4, scl: 5, id: 'bus_a' } };
+    const yaml = generateYAML({ profile, payload: {
+      device_name: 'sensor-node', framework: 'esp-idf', transport: 'wifi', network_mode: 'wifi',
+      wifi_ssid: 'ssid', wifi_pass: 'pass', mqtt_host: '192.168.1.2',
+      entities: [
+        { key: 'garage', name: 'Garage', type: 'sht3x', bus_id: 'bus_a', address: '0x44' },
+        { key: 'garage_temp', name: 'Garage Temp', type: 'sht3x', bus_id: 'bus_a', address: '0x45' },
+      ],
+    } });
+    // Unique ids, names and MQTT topics: garage -> garage_hum, garage_temp -> garage_temp_hum.
+    expect((yaml.match(/id: garage_hum\b/g) || []).length).toBe(1);
+    expect((yaml.match(/id: garage_temp_hum\b/g) || []).length).toBe(1);
+    expect((yaml.match(/name: "garage_hum"/g) || []).length).toBe(1);
+    expect((yaml.match(/name: "garage_temp_hum"/g) || []).length).toBe(1);
+    expect((yaml.match(/topic: "elaris\/sensor_node\/tele\/garage_hum"/g) || []).length).toBe(1);
+    expect((yaml.match(/topic: "elaris\/sensor_node\/tele\/garage_temp_hum"/g) || []).length).toBe(1);
+    // Discovery config keys are unique too.
+    const m = yaml.match(/payload: '(.*)'\n\s+retain: true/);
+    expect(m).toBeTruthy();
+    const cfg = JSON.parse(m[1].replace(/''/g, "'"));
+    const keys = cfg.entities.map((e) => e.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toEqual(expect.arrayContaining(['garage', 'garage_hum', 'garage_temp', 'garage_temp_hum']));
+  });
+
   it('applies device / wifi / mqtt overrides into existing YAML', () => {
     const base = `esphome:\n  name: \"old_name\"\n  friendly_name: \"old_name\"\n\nwifi:\n  ssid: \"old_ssid\"\n  password: \"old_pass\"\n\nmqtt:\n  broker: 10.0.0.1\n`;
     const out = applyYamlOverrides(base, {

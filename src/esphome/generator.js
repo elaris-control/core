@@ -20,7 +20,34 @@ function humidityKey(key) {
   return /_temp$/i.test(k) ? `${k.slice(0, -5)}_hum` : `${k}_hum`;
 }
 
-function discoveryEntries(entity) {
+// Allocate collision-free humidity keys for every sht3x entity in a payload.
+// `sht3x_temp` keeps the compact `sht3x_hum` when free, but if another entity already
+// claims that key (e.g. keys `garage` and `garage_temp`) the later one falls back to
+// `${key}_hum` so two sensors can never emit the same ESPHome id / MQTT topic.
+function sht3xHumidityKeyMap(entities) {
+  const map = new Map();
+  const list = Array.isArray(entities) ? entities : [];
+  const used = new Set();
+  for (const e of list) {
+    if (e && e.key != null && String(e.key).trim()) used.add(String(e.key).trim());
+  }
+  for (const e of list) {
+    if (!e || String(e.type || '').toLowerCase() !== 'sht3x') continue;
+    const key = String(e.key || '').trim();
+    if (!key) continue;
+    let candidate = humidityKey(key);
+    let n = 2;
+    while (used.has(candidate)) {
+      candidate = n === 2 ? `${key}_hum` : `${key}_hum${n}`;
+      n += 1;
+    }
+    used.add(candidate);
+    map.set(key, candidate);
+  }
+  return map;
+}
+
+function discoveryEntries(entity, sht3xHumKey = null) {
   const type = String(entity?.type || '').toLowerCase();
   if (!entity || !entity.key) return [];
   if (type === 'dht' || type === 'dht11') {
@@ -32,7 +59,7 @@ function discoveryEntries(entity) {
   if (type === 'sht3x') {
     return [
       { key: entity.key, group: 'tele', type: 'sensor', name: `${entity.name} Temperature`, unit: '°C', device_class: 'temperature' },
-      { key: humidityKey(entity.key), group: 'tele', type: 'sensor', name: `${entity.name} Humidity`, unit: '%', device_class: 'humidity' },
+      { key: sht3xHumKey || humidityKey(entity.key), group: 'tele', type: 'sensor', name: `${entity.name} Humidity`, unit: '%', device_class: 'humidity' },
     ];
   }
   if (type === 'bme280') {
@@ -91,7 +118,8 @@ function discoveryEntries(entity) {
 }
 
 function mqttDiscoveryJson({ deviceName, boardLabel, boardProfileId, entities }) {
-  const entityList = (Array.isArray(entities) ? entities : []).flatMap((e) => discoveryEntries(e));
+  const shtHumKeys = sht3xHumidityKeyMap(entities);
+  const entityList = (Array.isArray(entities) ? entities : []).flatMap((e) => discoveryEntries(e, shtHumKeys.get(String(e?.key || '').trim())));
   const counts = entityList.reduce((acc, e) => {
     const t = String(e.type || '').toLowerCase();
     acc[t] = (acc[t] || 0) + 1;
@@ -447,6 +475,7 @@ function generateYAML({ profile, payload }) {
   const analogs = entities.filter(e => e.type === 'analog');
   const bhs = entities.filter(e => e.type === 'bh1750');
   const shts = entities.filter(e => e.type === 'sht3x');
+  const shtHumKeys = sht3xHumidityKeyMap(entities);
   const bmes = entities.filter(e => e.type === 'bme280');
   const bmps = entities.filter(e => e.type === 'bmp280');
   const vemls = entities.filter(e => e.type === 'veml7700');
@@ -663,7 +692,7 @@ function generateYAML({ profile, payload }) {
       lines.push('            return str_sprintf("%.0f", x);');
     });
     shts.forEach((e) => {
-      const humKey = humidityKey(e.key);
+      const humKey = shtHumKeys.get(String(e.key).trim()) || humidityKey(e.key);
       lines.push('  - platform: sht3xd');
       if (e.bus_id) lines.push(`    i2c_id: ${e.bus_id}`);
       lines.push(`    address: ${e.address || '0x44'}`);

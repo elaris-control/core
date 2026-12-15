@@ -43,8 +43,11 @@ describe('retained topics helper over a real broker', () => {
         'homeassistant/switch/old_1/config',
       ]);
 
-      const cleared = await clearRetainedTopics({ url, topics: ['homeassistant/switch/old_1/config'], settleMs: 80 });
+      const cleared = await clearRetainedTopics({ url, prefix: 'homeassistant', topics: ['homeassistant/switch/old_1/config'], settleMs: 80 });
       expect(cleared).toEqual({ ok: true, cleared: 1, topics: ['homeassistant/switch/old_1/config'] });
+
+      await expect(clearRetainedTopics({ url, prefix: 'other', topics: ['homeassistant/cover/old_2/config'] }))
+        .rejects.toThrow('topic_outside_prefix');
 
       const afterHa = await listRetainedTopics({ url, prefix: 'homeassistant', timeoutMs: 120 });
       expect(afterHa.topics.map((t) => t.topic)).toEqual(['homeassistant/cover/old_2/config']);
@@ -55,7 +58,9 @@ describe('retained topics helper over a real broker', () => {
   });
 
   it('rejects unsafe topics', async () => {
-    await expect(clearRetainedTopics({ url: 'mqtt://127.0.0.1:1', topics: ['$SYS/broker/uptime'] }))
+    await expect(clearRetainedTopics({ url: 'mqtt://127.0.0.1:1', prefix: '#', topics: ['$SYS/broker/uptime'] }))
       .rejects.toThrow('invalid_topic');
+    await expect(clearRetainedTopics({ url: 'mqtt://127.0.0.1:1', topics: ['homeassistant/a'] }))
+      .rejects.toThrow('invalid_prefix');
   });
 });

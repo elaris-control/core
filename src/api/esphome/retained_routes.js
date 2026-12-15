@@ -4,7 +4,7 @@
 //   POST /api/esphome/retained-topics/clear { topics: [...] }
 // Listing/clearing uses a separate MQTT client and never writes to the database.
 
-const { normalizeRetainedPrefix, listRetainedTopics, clearRetainedTopics } = require('../../esphome/retained_topics');
+const { normalizeRetainedPrefix, isSafeTopic, topicMatchesPrefix, listRetainedTopics, clearRetainedTopics } = require('../../esphome/retained_topics');
 
 function mountRetainedRoutes({
   app,
@@ -29,15 +29,27 @@ function mountRetainedRoutes({
   });
 
   mountPost('/api/esphome/retained-topics/clear', requireEngineerAccess, async (req, res) => {
-    const topics = Array.isArray(req.body?.topics) ? req.body.topics : null;
+    const prefix = normalizeRetainedPrefix(req.body?.prefix);
+    if (!prefix) return res.status(400).json({ ok: false, error: 'invalid_prefix' });
+    const topics = Array.isArray(req.body?.topics) ? req.body.topics.map((t) => String(t == null ? '' : t).trim()).filter(Boolean) : null;
     if (!topics || !topics.length) return res.status(400).json({ ok: false, error: 'topics_required' });
     if (topics.length > 1000) return res.status(400).json({ ok: false, error: 'too_many_topics' });
+    if (topics.some((t) => !isSafeTopic(t))) return res.status(400).json({ ok: false, error: 'invalid_topic' });
+    if (topics.some((t) => !topicMatchesPrefix(t, prefix))) {
+      return res.status(400).json({ ok: false, error: 'topic_outside_prefix' });
+    }
+    if (req.body?.dry_run === true) {
+      return res.json({ ok: true, dry_run: true, prefix, would_clear: Array.from(new Set(topics)), count: new Set(topics).size });
+    }
+    if (req.body?.confirm !== true) {
+      return res.status(400).json({ ok: false, error: 'confirmation_required' });
+    }
     try {
-      const out = await clearRetainedFn({ url: mqttUrl, topics });
+      const out = await clearRetainedFn({ url: mqttUrl, prefix, topics });
       res.json(out);
     } catch (e) {
       const msg = String(e?.message || e);
-      const status = ['topics_required', 'too_many_topics', 'invalid_topic'].includes(msg) ? 400 : 503;
+      const status = ['topics_required', 'too_many_topics', 'invalid_topic', 'invalid_prefix', 'topic_outside_prefix'].includes(msg) ? 400 : 503;
       res.status(status).json({ ok: false, error: msg });
     }
   });
