@@ -769,6 +769,20 @@ db.exec(`
       if (row.group_name === 'tele' && stateKeys.has(row.key)) aggregated.delete(mapKey);
     }
 
+    // Fast path: nothing to canonicalise/dedupe. Skipping the DELETE+INSERT rewrite
+    // keeps pending row ids stable when live MQTT state updates arrive, so an
+    // approval clicked between two updates never races against id churn.
+    const originalKeys = new Set(rows.map((r) => `${String(r.group_name || 'tele')}::${String(r.key || '').trim()}`));
+    const aggregatedKeys = new Set(aggregated.keys());
+    const alreadyCanonical = rows.length === aggregated.size
+      && originalKeys.size === rows.length
+      && originalKeys.size === aggregatedKeys.size
+      && Array.from(originalKeys).every((k) => aggregatedKeys.has(k))
+      && !rows.some((r) => isApprovedIO.get(id, String(r.group_name || 'tele'), String(r.key || '').trim()));
+    if (alreadyCanonical) {
+      return { ok: true, device_id: id, before: rows.length, after: rows.length, deduped: 0 };
+    }
+
     db.transaction(() => {
       db.prepare(`DELETE FROM pending_io WHERE device_id=?`).run(id);
       for (const row of aggregated.values()) {

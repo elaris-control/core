@@ -521,6 +521,10 @@ function generateYAML({ profile, payload }) {
   lines.push('  discovery: false');
   lines.push('  on_connect:');
   lines.push('    then:');
+  // The on_connect trigger fires inside the MQTT event callback before the component
+  // loop flips its state to CONNECTED; mqtt.publish checks is_connected() and would
+  // silently fail. A short delay lets the loop finish the connection first.
+  lines.push('      - delay: 1s');
   lines.push('      - mqtt.publish:');
   lines.push(`          topic: "elaris/${sname}/config"`);
   lines.push(`          payload: '${discoveryPayload}'`);

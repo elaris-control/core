@@ -228,6 +228,25 @@ describe('MQTT pipeline over a real broker (embedded Aedes)', () => {
     });
   });
 
+  it('keeps pending row ids stable across live state updates so approve cannot race', async () => {
+    const { api, client } = await openHarness();
+    await publish(client, 'live-node/sensor/temp_1/state', '20.0');
+    await waitFor(
+      () => api.listPendingIO.all().some((row) => row.device_id === 'live-node' && row.key === 'temp_1'),
+      'first pending row',
+    );
+    const first = api.listPendingIO.all().find((row) => row.device_id === 'live-node' && row.key === 'temp_1');
+
+    await publish(client, 'live-node/sensor/temp_1/state', '21.5');
+    await waitFor(
+      () => String(api.listPendingIO.all().find((row) => row.device_id === 'live-node' && row.key === 'temp_1')?.last_value || '') === '21.5',
+      'updated pending value',
+    );
+    const second = api.listPendingIO.all().find((row) => row.device_id === 'live-node' && row.key === 'temp_1');
+    expect(second.id).toBe(first.id);
+    expect(api.approvePending({ pending_id: first.id, name: 'Live Temp', type: 'sensor' }).ok).toBe(true);
+  });
+
   it('standard and ELARIS channels with the same canonical key collapse into one pending row', async () => {
     const { api, client } = await openHarness();
 

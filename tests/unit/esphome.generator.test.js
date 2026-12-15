@@ -47,6 +47,8 @@ describe('ESPHome generator / overrides', () => {
     // Config publish must be a single-line retained payload (no folded block).
     expect(yaml).toContain('retain: true');
     expect(yaml).toContain('payload: \'{"device"');
+    // on_connect must defer the publish until the MQTT component reports connected.
+    expect(yaml).toContain('      - delay: 1s');
     // Profile i2c (numeric pins) and board-port lookup (GPIO labels) must not
     // produce a duplicate bus definition.
     expect((yaml.match(/^\s*id: bus_a\s*$/gm) || []).length).toBe(1);
