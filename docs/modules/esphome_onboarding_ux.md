@@ -59,7 +59,7 @@
 ## 5. Native discovery (implemented)
 
 - `GET /api/esphome/native-discovery` (engineer) runs zeroconf from the ESPHome venv to browse
-  `_esphome._tcp.local.` (bounded wait, hard timeout); returns name, hostname, addresses,
+  `_esphome._tcp.local.` and `_esphomelib._tcp.local.` (bounded wait, hard timeout); returns name, hostname, addresses,
   port, MAC, version, platform, board, friendly_name.
 - External Native Import panel has “Scan LAN” + per-host “Use” that prefills the form
   (device name, friendly name, hostname, IP, API host/port). Discovery never auto-imports;
