@@ -352,7 +352,9 @@ tr.appendChild(tdSite);
     if (e.bus_id && (!e.source || String(e.bus_id) !== String(e.source))) sourceBits.push('bus ' + String(e.bus_id));
     else if (e.port_id && (!e.source || String(e.port_id) !== String(e.source))) sourceBits.push('port ' + String(e.port_id));
     if (e.entity_type) sourceBits.push(String(e.entity_type));
-    td2.innerHTML = `<div class="rowName">${escapeHTML(e.device_id || "")}</div><div class="mini">${escapeHTML((e.group_name||"")+"."+ (e.key||""))}</div>${sourceBits.length ? `<div class="mini">${escapeHTML(sourceBits.join(' • '))}</div>` : ''}`;
+    const devLabel = String(e.device_friendly_name || '').trim() || String(e.device_id || '');
+    const devExtra = (e.device_friendly_name && e.device_friendly_name !== e.device_id) ? `<div class="mini">${escapeHTML(e.device_id || "")}</div>` : '';
+    td2.innerHTML = `<div class="rowName">${escapeHTML(devLabel)}</div>${devExtra}<div class="mini">${escapeHTML((e.group_name||"")+"."+ (e.key||""))}</div>${sourceBits.length ? `<div class="mini">${escapeHTML(sourceBits.join(' • '))}</div>` : ''}`;
     tr.appendChild(td2);
 
     // type
@@ -495,6 +497,7 @@ function applyFilterAndRender(){
     list = list.filter(e =>
       (e.name||"").toLowerCase().includes(q) ||
       (e.device_id||"").toLowerCase().includes(q) ||
+      (e.device_friendly_name||"").toLowerCase().includes(q) ||
       (e.key||"").toLowerCase().includes(q) ||
       (e.group_name||"").toLowerCase().includes(q) ||
       (e.zone_name||"").toLowerCase().includes(q) ||
@@ -534,7 +537,9 @@ function rebuildFilters(){
   devSel.replaceChildren();
   opt(devSel, "", "All Devices");
   const devs=[...new Set(state.entities.map(e=>e.device_id).filter(Boolean))].sort();
-  for(const d of devs) opt(devSel, d, d);
+  const friendlyByDev = {};
+  state.entities.forEach(e => { if (e.device_id && e.device_friendly_name) friendlyByDev[e.device_id] = e.device_friendly_name; });
+  for(const d of devs) opt(devSel, d, friendlyByDev[d] && friendlyByDev[d] !== d ? `${friendlyByDev[d]} (${d})` : d);
   devSel.value = prevDev && [...devSel.options].some(o=>o.value===prevDev) ? prevDev : "";
 
   // ZONE

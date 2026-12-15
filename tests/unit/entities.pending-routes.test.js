@@ -89,6 +89,27 @@ describe('GET /pending-io is read-only', () => {
     expect(JSON.parse(openRow.ha_config)._elaris.role).toBe('open');
   });
 
+  it('exposes friendly device names on pending rows and approved entities', () => {
+    const api = openTempDb();
+    api.upsertEspHomeRegistry({ deviceId: 'esp-x', friendlyName: 'Boiler Room', createIfMissing: true, status: 'online' });
+    api.noteDeviceAndMaybePendingIO({ deviceId: 'esp-x', group: 'tele', key: 'temp', value: '21', ts: Date.now(), retained: false });
+
+    const router = initEntitiesRoutes({ dbApi: api, requireEngineerAccess: (_q, _s, next) => next && next() });
+    const pendingRes = callGet(router, '/pending-io');
+    expect(pendingRes.body.pending.find((row) => row.key === 'temp')).toMatchObject({
+      device_id: 'esp-x',
+      device_friendly_name: 'Boiler Room',
+    });
+
+    const pendingId = api.listPendingIO.all()[0].id;
+    api.approvePending({ pending_id: pendingId, name: 'Temp', type: 'sensor' });
+    const entRes = callGet(router, '/entities');
+    expect(entRes.body.entities.find((row) => row.key === 'temp')).toMatchObject({
+      device_id: 'esp-x',
+      device_friendly_name: 'Boiler Room',
+    });
+  });
+
   it('suggests the discovery IO type for the approve UI', () => {
     const api = openTempDb();
     api.noteHaDiscoveryEntity({

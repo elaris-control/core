@@ -222,6 +222,7 @@
         </div>
         <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;">
           <input id="pendingSearch" placeholder="Filter by device, key or label…" style="min-width:220px;max-width:260px;" />
+          <button class="btn" id="bulkApproveBtn" disabled>Approve filtered</button>
           <button class="btn" id="mqttResyncBtn">Force MQTT Resync</button>
           <button class="btn danger" id="freshImportBtn">Fresh Import (clear blocked)</button>
           <button class="btn" id="reloadBtn">Reload</button>
@@ -972,6 +973,9 @@
   }
 
   async function loadPending(){
+    window._pendingBulkRows = [];
+    const _bulkBtnReset = $("bulkApproveBtn");
+    if (_bulkBtnReset) { _bulkBtnReset.disabled = true; _bulkBtnReset.textContent = "Approve filtered"; }
     setMsg("Loading pending IO...");
     const out = await api("/pending-io");
     const allPending = out.pending || [];
@@ -985,10 +989,11 @@
     const pending = term
       ? allPending.filter(p => {
           const device = String(p.device_id || "").toLowerCase();
+          const friendly = String(p.device_friendly_name || "").toLowerCase();
           const key = String(p.key || "").toLowerCase();
           const group = String(p.group_name || "").toLowerCase();
           const lastVal = String(p.last_value ?? "").toLowerCase();
-          return device.includes(term) || key.includes(term) || group.includes(term) || lastVal.includes(term);
+          return device.includes(term) || friendly.includes(term) || key.includes(term) || group.includes(term) || lastVal.includes(term);
         })
       : allPending;
 
@@ -1011,7 +1016,8 @@
 
       tr.innerHTML = `
         <td>
-          <div style="font-weight:900">${escHTML(p.device_id)}</div>
+          <div style="font-weight:900">${escHTML(p.device_friendly_name || p.device_id)}</div>
+          ${p.device_friendly_name && p.device_friendly_name !== p.device_id ? `<div class="muted" style="font-size:10px">${escHTML(p.device_id)}</div>` : ''}
           <div class="muted">${escHTML(p.group_name)}.${escHTML(p.key)}</div>
           ${renderPendingMetaSummary(p)}
         </td>
@@ -1049,7 +1055,7 @@
       syncBinding();
       typeSel.addEventListener('change', ()=>{ applyTypeSelectPalette(typeSel); syncBinding(); });
 
-      tr.querySelector(".approveBtn").onclick = async ()=>{
+      const approveThisRow = async ({ reload = true } = {})=>{
         try{
           const zone_id = zoneSel.value ? Number(zoneSel.value) : null;
           let site_id = null;
@@ -1068,12 +1074,18 @@
             method:"POST",
             body: JSON.stringify({ name: nameInp.value, entity_class, zone_id, site_id, source_hint, board_profile_id })
           });
-          setMsg("Approved.");
-          await loadPending();
+          if (reload) {
+            setMsg("Approved.");
+            await loadPending();
+          }
+          return { ok: true };
         }catch(e){
-          setMsg("Approve failed: "+e.message, true);
+          if (reload) setMsg("Approve failed: "+e.message, true);
+          return { ok: false, error: e.message };
         }
       };
+      tr._pendingApprove = approveThisRow;
+      tr.querySelector(".approveBtn").onclick = ()=> approveThisRow({ reload: true });
 
       tr.querySelector(".deleteBtn").onclick = async ()=>{
         try{
@@ -1087,6 +1099,12 @@
 
       tbody.appendChild(tr);
     });
+    window._pendingBulkRows = Array.from(tbody.querySelectorAll("tr")).filter(tr => typeof tr._pendingApprove === "function");
+    const bulkBtn = $("bulkApproveBtn");
+    if (bulkBtn) {
+      bulkBtn.disabled = !window._pendingBulkRows.length;
+      bulkBtn.textContent = "Approve filtered (" + window._pendingBulkRows.length + ")";
+    }
   }
 
   $("unlockBtn").onclick = async ()=>{
@@ -1210,6 +1228,21 @@
   $("mqttResyncBtn").onclick = ()=> forceMqttResync();
   $("freshImportBtn").onclick = ()=> forceMqttResync({ fresh:true });
   $("reloadBtn").onclick = ()=> loadPending();
+  const _bulkApproveBtn = $("bulkApproveBtn");
+  if (_bulkApproveBtn) _bulkApproveBtn.onclick = async ()=>{
+    const rows = window._pendingBulkRows || [];
+    if (!rows.length) return;
+    if (!confirm("Approve " + rows.length + " filtered pending IO using their current TYPE / NAME / ZONE values?")) return;
+    _bulkApproveBtn.disabled = true;
+    _bulkApproveBtn.textContent = "Approving…";
+    let ok = 0, failed = 0;
+    for (const tr of rows) {
+      const result = await tr._pendingApprove({ reload: false });
+      if (result && result.ok) ok += 1; else failed += 1;
+    }
+    setMsg("Bulk approved " + ok + " pending IO" + (failed ? (" · " + failed + " failed") : "") + ".", failed > 0);
+    await loadPending();
+  };
   $("refreshBtn").onclick = ()=> boot();
 
   async function boot(){

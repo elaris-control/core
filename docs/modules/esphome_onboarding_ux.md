@@ -1,9 +1,9 @@
 # ESPHome Onboarding UX (subsystem spec)
 
 > Spec-first plan for the next ESPHome UX increment, aligned with the invariants in
-> `docs/modules/esphome_safety.md`. Status: parts 1 (discovery settings UI), 2 (Detect board
-> UI) and 3 (API encryption key in generated YAML + rotation endpoint) implemented;
-> parts 4–5 specified, pending implementation.
+> `docs/modules/esphome_safety.md`. Status: all parts implemented — discovery settings UI,
+> Detect board UI, API encryption key + rotation, friendly names + bulk approve, and mDNS
+> native host discovery with one-click prefill.
 
 ## 1. Discovery settings UI
 
@@ -46,19 +46,25 @@
 - Migration: existing devices receive a key and an `api:` block on their next YAML
   regenerate + OTA; existing native-imported devices keep their stored key.
 
-## 4. Device management polish (pending)
+## 4. Device management polish (implemented)
 
-- Display names (`friendly_name`) shown everywhere a pending/device list renders, while
-  `device_id` stays the technical transport identity.
-- Bulk approve for filtered pending rows (e.g. approve all sensors of a device) using the
-  same `approvePending` path/types as individual approval.
+- Display names (`friendly_name`) shown everywhere a pending/device list renders
+  (`device_friendly_name` on `/pending-io` and `/entities`, Entities filter/rows and Installer
+  rows/filter), while `device_id` stays the technical transport identity.
+- Bulk approve for filtered pending rows: Installer button "Approve filtered (N)" runs each
+  visible row through the same approve endpoint/payload (type/name/zone/source), reports
+  ok/failed counts, and reloads once. Read-only/blocked rows fail per-row via the existing API.
 - Rename stays display-only (invariant from `esphome_safety.md`).
 
-## 5. Native discovery (pending)
+## 5. Native discovery (implemented)
 
-- Discover `_esphome._tcp` mDNS hosts on the LAN; show hostname/IP/version/MAC; one click
-  prefills the native import form. Discovery never auto-imports; user confirms.
-- Discovery is read-only, bounded in time, and does not replace MQTT/discovery paths.
+- `GET /api/esphome/native-discovery` (engineer) runs zeroconf from the ESPHome venv to browse
+  `_esphome._tcp.local.` (bounded wait, hard timeout); returns name, hostname, addresses,
+  port, MAC, version, platform, board, friendly_name.
+- External Native Import panel has “Scan LAN” + per-host “Use” that prefills the form
+  (device name, friendly name, hostname, IP, API host/port). Discovery never auto-imports;
+  user still clicks Probe/Connect/Import.
+- Discovery is read-only and does not replace MQTT/discovery paths.
 
 ## Invariants
 

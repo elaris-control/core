@@ -51,6 +51,50 @@ function nativeImportPrefillFromSelectedInstallerDevice() {
   } catch (_) {}
 }
 
+var _nativeDiscoveredHosts = [];
+
+async function nativeDiscoverLan() {
+  var outEl = document.getElementById('nativeDiscoveryResults');
+  if (outEl) outEl.innerHTML = 'Scanning LAN via mDNS…';
+  try {
+    var out = await api('/esphome/native-discovery');
+    _nativeDiscoveredHosts = Array.isArray(out.hosts) ? out.hosts : [];
+    if (!_nativeDiscoveredHosts.length) {
+      if (outEl) outEl.innerHTML = 'No ESPHome devices found on the LAN.';
+      return;
+    }
+    if (outEl) {
+      outEl.innerHTML = _nativeDiscoveredHosts.map(function (h, idx) {
+        var ip = (h.addresses || []).find(function (a) { return /^\d+\.\d+\.\d+\.\d+$/.test(a); }) || h.addresses[0] || h.hostname || '—';
+        var bits = [ip + ':' + (h.port || 6053)];
+        if (h.version) bits.push('ESPHome ' + h.version);
+        if (h.mac) bits.push(h.mac);
+        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line2);flex-wrap:wrap">' +
+          '<span><strong>' + escHtml(h.name || h.hostname || 'ESPHome') + '</strong> <span style="color:var(--muted2)">' + escHtml(bits.join(' · ')) + '</span></span>' +
+          '<button class="btn btn-sm" type="button" onclick="nativeUseDiscoveredHost(' + idx + ')">Use</button></div>';
+      }).join('');
+    }
+  } catch (e) {
+    if (outEl) outEl.innerHTML = '<span style="color:var(--warn)">LAN discovery failed: ' + escHtml(e.message || e) + '</span>';
+  }
+}
+
+function nativeUseDiscoveredHost(idx) {
+  var h = _nativeDiscoveredHosts[idx];
+  if (!h) return;
+  var ip = (h.addresses || []).find(function (a) { return /^\d+\.\d+\.\d+\.\d+$/.test(a); }) || (h.addresses || [])[0] || h.hostname || '';
+  function setVal(id, val) { var el = document.getElementById(id); if (el) el.value = val == null ? '' : String(val); }
+  setVal('nativeImportDeviceName', h.name || h.hostname || '');
+  setVal('nativeImportFriendlyName', h.friendly_name || h.name || h.hostname || '');
+  setVal('nativeImportHostname', h.hostname || '');
+  setVal('nativeImportIp', ip);
+  setVal('nativeImportApiHost', ip || h.hostname || '');
+  setVal('nativeImportApiPort', h.port || 6053);
+  var msg = document.getElementById('nativeImportMsg');
+  if (msg) msg.textContent = 'Prefilled from mDNS: ' + (h.name || ip) + '. Click Probe native host to continue.';
+  nativeRefreshCommandPanel();
+}
+
 function nativeImportEnsureRows() {
   if (!_nativeImportRows.length) _nativeImportRows = [nativeImportDefaultRow()];
 }

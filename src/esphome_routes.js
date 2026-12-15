@@ -12,6 +12,7 @@ const { mountBrowserRoutes } = require('./api/esphome/browser_routes');
 const { mountProbeRoutes } = require('./api/esphome/probe_routes');
 const { mountRetainedRoutes } = require('./api/esphome/retained_routes');
 const { mountDiscoverySettingsRoutes } = require('./api/esphome/discovery_settings_routes');
+const { mountNativeDiscoveryRoutes } = require('./api/esphome/native_discovery_routes');
 
 function initEsphomeRoutes(app, { wsApi, dataDir, db, dbApi, mqttApi, nativeSessions, requireLogin, requireEngineerAccess, access }) {
   const cfgDir = path.join(dataDir, 'esphome');
@@ -39,6 +40,7 @@ function initEsphomeRoutes(app, { wsApi, dataDir, db, dbApi, mqttApi, nativeSess
     mqttUrl: process.env.MQTT_URL || 'mqtt://localhost:1883',
   });
   mountDiscoverySettingsRoutes({ app, requireEngineerAccess, dbApi });
+  mountNativeDiscoveryRoutes({ app, requireEngineerAccess, dataDir });
 }
 
 module.exports = { initEsphomeRoutes };

@@ -19,11 +19,13 @@ function initEntitiesRoutes({ dbApi, requireEngineerAccess }) {
                COALESCE(io.pinned, 0) AS pinned,
                io.hw_type, io.kind, io.unit, io.device_class,
                io.source, io.port_id, io.bus_id, io.board_profile_id,
-               ds.site_id AS site_id, s.name AS site_name
+               ds.site_id AS site_id, s.name AS site_name,
+               ed.friendly_name AS device_friendly_name
         FROM io
         LEFT JOIN zones z ON z.id = io.zone_id
         LEFT JOIN device_site ds ON ds.device_id = io.device_id
         LEFT JOIN sites s ON s.id = ds.site_id
+        LEFT JOIN esphome_devices ed ON ed.name = io.device_id AND ed.deleted_at IS NULL
         ORDER BY io.device_id, io.group_name, io.key
       `).all();
       res.json({ ok: true, entities: rows });
@@ -41,6 +43,11 @@ function initEntitiesRoutes({ dbApi, requireEngineerAccess }) {
       }
       const pending = dbApi.listPendingIO.all();
       const devRows = dbApi.db.prepare(`SELECT name, friendly_name, hostname, board_profile_id, yaml_path, config_source FROM esphome_devices WHERE deleted_at IS NULL`).all();
+      const friendlyByDevice = new Map();
+      for (const d of devRows) {
+        const n = String(d.name || '').trim().toLowerCase();
+        if (n) friendlyByDevice.set(n, String(d.friendly_name || '').trim() || null);
+      }
       const yamlMetaByDevice = new Map();
       for (const dev of devRows) {
         const deviceId = String(dev.name || '').trim();
@@ -72,7 +79,8 @@ function initEntitiesRoutes({ dbApi, requireEngineerAccess }) {
           suggestedType = String(row.group_name || '').toLowerCase() === 'state' ? 'relay' : 'sensor';
         }
 
-        return Object.assign({}, row, { suggested_type: suggestedType }, ent ? {
+        const friendly = friendlyByDevice.get(String(row.device_id || '').trim().toLowerCase()) || null;
+        return Object.assign({}, row, { suggested_type: suggestedType, device_friendly_name: friendly }, ent ? {
           source: ent.source || null,
           port_id: ent.port_id || null,
           bus_id: ent.bus_id || null,

@@ -534,6 +534,16 @@
           Import a device that already exists outside ELARIS, then inject its normalized channels as pending IO for approval. You can keep it <strong>read-only</strong> or adopt it as a <strong>managed</strong> card that can be reflashed/edited later.
         </p>
         <div id="nativeImportCapability" style="margin-bottom:12px"></div>
+        <div style="margin-bottom:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03)">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div>
+              <strong style="font-size:12px">Discover on LAN (mDNS)</strong>
+              <div class="form-hint">Browse <code>_esphome._tcp</code> on the local network and prefill this form. Read-only — nothing is imported until you confirm.</div>
+            </div>
+            <button class="btn btn-sm" type="button" onclick="nativeDiscoverLan()">Scan LAN</button>
+          </div>
+          <div id="nativeDiscoveryResults" class="form-hint" style="margin-top:8px">Click Scan LAN to find ESPHome devices.</div>
+        </div>
         <div class="form-grid">
           <div class="form-row">
             <label>Site</label>
