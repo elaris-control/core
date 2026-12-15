@@ -552,6 +552,29 @@ option { background:#0d1221; color:var(--text); }
     <div class="runtime-card" style="margin-top:12px">
       <div class="runtime-row">
         <div>
+          <div class="runtime-title">ESPHome Discovery Settings</div>
+          <div class="runtime-sub">Control standard ESPHome auto-discovery and the Home Assistant discovery allowlist. Changes apply immediately; an empty allowlist imports all HA entities.</div>
+        </div>
+        <div class="runtime-actions">
+          <button class="btn btn-sm btn-primary" onclick="saveDiscoverySettings()">Save discovery settings</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:12px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
+          <input type="checkbox" id="discoveryAutodiscover">
+          <span>Auto-discover unknown standard-topic ESPHome devices</span>
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px;min-width:260px;flex:1">
+          <span class="helper-note">HA discovery allowlist (comma list; empty = all)</span>
+          <input id="discoveryHaFilter" class="search-input" type="text" placeholder="e.g. kincony, boiler">
+        </label>
+      </div>
+      <div class="helper-note" id="discoverySettingsMsg" style="margin-top:10px">Loading…</div>
+    </div>
+
+    <div class="runtime-card" style="margin-top:12px">
+      <div class="runtime-row">
+        <div>
           <div class="runtime-title">Sensor / Event retention</div>
           <div class="runtime-sub">Control how long raw sensor/event history stays in the live database before cleanup. Longer retention keeps more history but grows the DB. For multi-year history, prefer rollups + backups later.</div>
         </div>
@@ -1448,6 +1471,43 @@ async function rebuildRollupsNow() {
   }
 }
 
+// ── ESPHome Discovery Settings ─────────────────────────────────────────────
+async function loadDiscoverySettings() {
+  const msg = document.getElementById('discoverySettingsMsg');
+  try {
+    const d = await api('/esphome/discovery-settings');
+    const cb = document.getElementById('discoveryAutodiscover');
+    const inp = document.getElementById('discoveryHaFilter');
+    if (cb) cb.checked = d.esphome_autodiscover !== false;
+    if (inp) inp.value = d.ha_discovery_filter || '';
+    if (msg) { msg.style.color = ''; msg.textContent = 'Loaded current discovery settings.'; }
+  } catch (e) {
+    if (msg) { msg.style.color = 'var(--err)'; msg.textContent = 'Error: ' + e.message; }
+  }
+}
+
+async function saveDiscoverySettings() {
+  const msg = document.getElementById('discoverySettingsMsg');
+  const cb = document.getElementById('discoveryAutodiscover');
+  const inp = document.getElementById('discoveryHaFilter');
+  try {
+    const d = await api('/esphome/discovery-settings', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        esphome_autodiscover: !!(cb && cb.checked),
+        ha_discovery_filter: inp ? inp.value : ''
+      })
+    });
+    if (cb) cb.checked = d.esphome_autodiscover !== false;
+    if (inp) inp.value = d.ha_discovery_filter || '';
+    if (msg) { msg.style.color = 'var(--ok)'; msg.textContent = 'Saved. Applied immediately.'; }
+    toast('✓ Discovery settings saved');
+  } catch (e) {
+    if (msg) { msg.style.color = 'var(--err)'; msg.textContent = 'Error: ' + e.message; }
+    toast('Error: ' + e.message, 'err');
+  }
+}
+
 // ── Stale Retained MQTT Topics ─────────────────────────────────────────────
 async function loadStaleRetained() {
   const el = document.getElementById('staleRetainedList');
@@ -1880,6 +1940,7 @@ document.getElementById("siteModal")?.addEventListener("click", e => {
     await loadAdminSites();
     await loadRuntimeDebug();
     await loadEsphomeStatusRuntime();
+    await loadDiscoverySettings();
     await loadHistoryRetentionRuntime();
     await loadRollupsRuntime();
     switchDbTab('devices');

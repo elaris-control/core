@@ -17,6 +17,7 @@
   <script src="/js/esphome/use_my_yaml.js?v=1"></script>
   <script src="/js/esphome/native_import.js?v=1"></script>
   <script src="/js/esphome/peripheral.js?v=1"></script>
+  <script src="/js/esphome/detect_board.js?v=1"></script>
   <title>ELARIS — ESPHome Installer</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="manifest" href="/manifest.json">
@@ -285,9 +286,35 @@
         <button class="btn" onclick="togglePeripheralLibrary()" style="font-size:12px">&#128268; Peripheral Library</button>
         <button class="btn" onclick="toggleAddPeripheral()" style="font-size:12px">&#10133; Add Sensor to Device</button>
         <button class="btn" onclick="toggleProfileManager()" style="font-size:12px">&#128736; Board Profiles</button>
+        <button class="btn" onclick="toggleDetectBoardPanel()" style="font-size:12px">&#128269; Detect board</button>
         <span style="font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-left:12px;margin-right:4px">Flash</span>
         <button class="btn" onclick="toggleNativeImportPanel()" style="font-size:12px">&#128279; External Native Import</button>
         <button class="btn" onclick="toggleUseMyYaml()" style="font-size:12px">&#128196; Paste &amp; Flash YAML</button>
+      </div>
+
+      <!-- ── Detect Board (read-only) ── -->
+      <div class="card-step" id="detectBoardPanel" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <h2 style="margin:0">&#128269; Detect Board</h2>
+          <button class="btn" onclick="document.getElementById('detectBoardPanel').style.display='none'">&#215; Close</button>
+        </div>
+        <p style="font-size:12px;color:var(--muted2);margin-bottom:14px">Read-only helpers: probe serial ports with esptool (chip / MAC / flash) and search ESPHome's device catalog. Nothing is flashed and no config or database entry is changed.</p>
+        <div style="padding:12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03)">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <strong style="font-size:12px">USB / serial ports</strong>
+            <button class="btn btn-sm" onclick="runPortProbe()">Probe ports</button>
+            <span id="detectPortProbeStatus" style="font-size:11px;color:var(--muted2)"></span>
+          </div>
+          <div id="detectPortProbeResults" style="margin-top:10px;font-size:12px;color:var(--muted2)">Click Probe ports to scan serial devices.</div>
+        </div>
+        <div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03)">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <strong style="font-size:12px">ESPHome device catalog</strong>
+            <input id="detectCatalogQuery" placeholder="Search e.g. kincony, sonoff…" style="flex:1;min-width:180px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)">
+            <button class="btn btn-sm" onclick="runCatalogSearch()">Search</button>
+          </div>
+          <div id="detectCatalogResults" style="margin-top:10px;font-size:12px;color:var(--muted2)">Search ESPHome's device catalog (cached for offline use).</div>
+        </div>
       </div>
 
       <!-- ── Add Peripheral to Existing Device ── -->
