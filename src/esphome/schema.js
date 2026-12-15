@@ -86,6 +86,7 @@ function normalizeEntity(raw, index) {
 function normalizePayload(body) {
   return {
     site_id: Number(body?.site_id || 1),
+    device_id: String(body?.device_id || '').trim(),
     device_name: String(body?.device_name || '').trim(),
     board_profile_id: String(body?.board_profile_id || body?.board_id || '').trim(),
     board_custom: String(body?.board_custom || '').trim(),

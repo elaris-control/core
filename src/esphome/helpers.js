@@ -10,6 +10,7 @@ const { listCatalogSummaries, getCatalogProfile } = require('./profile_registry'
 const { normalizePayload, safeName, sha256, parseGpio, toGpioLabel, normalizeIntegrationKey, normalizeOwnershipMode, normalizeConfigSource, normalizeReadOnly } = require('./schema');
 const { validateConfig } = require('./validator');
 const { generateYAML } = require('./generator');
+const { ensureDeviceApiKey, generateApiKey, isValidApiKey } = require('./api_key');
 const { resolvePeripheralSelection, findBoardPort } = require('./board_port_registry');
 const { renameDevice } = require('./device_identity');
 
@@ -548,6 +549,16 @@ function ensureEsphomeTables(db) {
 
 function resolveConfig(db, body) {
   const payload = normalizePayload(body);
+  // Stable per-device native API encryption key: reuse the stored key, otherwise
+  // generate one now and persist it with the device row during flash/install.
+  const deviceKeyName = safeName(payload.device_id || payload.device_name);
+  let storedApiKey = null;
+  if (db && deviceKeyName) {
+    try {
+      storedApiKey = ensureDeviceApiKey(db, deviceKeyName, { create: false });
+    } catch (_) { storedApiKey = null; }
+  }
+  payload.api_encryption_key = storedApiKey || generateApiKey();
   const profile = getCatalogProfile(db, payload.board_profile_id);
   if (profile && Array.isArray(payload.entities)) {
     payload.entities = payload.entities.map((entity) => {
@@ -736,6 +747,7 @@ function persistInstallState(db, { payload, profile, validation, yaml, yamlPath,
   const ownershipMode = normalizeOwnershipMode(payload.ownership_mode);
   const configSource = normalizeConfigSource(payload.config_source);
   const readOnly = normalizeReadOnly(payload.read_only, ownershipMode);
+  const apiEncryptionKey = isValidApiKey(payload.api_encryption_key) ? String(payload.api_encryption_key).trim() : null;
   const byExplicitId = payload.existing_device_id
     ? db.prepare('SELECT * FROM esphome_devices WHERE id=? LIMIT 1').get(payload.existing_device_id)
     : null;
@@ -757,7 +769,7 @@ function persistInstallState(db, { payload, profile, validation, yaml, yamlPath,
     if (nameChanged && existing?.name) {
       try { renameDevice(db, existing.name, canonicalName); } catch (_) {}
     }
-    db.prepare(`UPDATE esphome_devices SET name=?, friendly_name=?, board_profile_id=?, chip=?, framework=?, transport=?, network_mode=?, status=?, serial_port=?, ip_address=COALESCE(?, ip_address), hostname=?, mqtt_topic_root=?, yaml_path=?, yaml_hash=?, last_validation_json=?, integration_key=?, ownership_mode=?, config_source=?, read_only=?, last_seen_at=?, updated_at=?, deleted_at=NULL, deleted_reason=NULL WHERE id=?`).run(
+    db.prepare(`UPDATE esphome_devices SET name=?, friendly_name=?, board_profile_id=?, chip=?, framework=?, transport=?, network_mode=?, status=?, serial_port=?, ip_address=COALESCE(?, ip_address), hostname=?, mqtt_topic_root=?, yaml_path=?, yaml_hash=?, last_validation_json=?, integration_key=?, ownership_mode=?, config_source=?, read_only=?, encryption_key=COALESCE(?, encryption_key), last_seen_at=?, updated_at=?, deleted_at=NULL, deleted_reason=NULL WHERE id=?`).run(
       canonicalName,
       payload.device_name || canonicalName, profile.id, profile.platform,
       payload.framework || profile.frameworkDefault || null,
@@ -767,10 +779,10 @@ function persistInstallState(db, { payload, profile, validation, yaml, yamlPath,
       /^\/dev\//.test(port || '') ? port : null,
       port && !/^\/dev\//.test(port || '') ? port : null,
       canonicalName,
-      mqttRoot, yamlPath || null, yamlHash, validationJson, integrationKey, ownershipMode, configSource, readOnly, resetLastSeen ? null : (existing?.last_seen_at || null), now, deviceId,
+      mqttRoot, yamlPath || null, yamlHash, validationJson, integrationKey, ownershipMode, configSource, readOnly, apiEncryptionKey, resetLastSeen ? null : (existing?.last_seen_at || null), now, deviceId,
     );
   } else {
-    const ins = db.prepare(`INSERT INTO esphome_devices (site_id, name, friendly_name, board_profile_id, chip, framework, transport, network_mode, status, serial_port, ip_address, hostname, mqtt_topic_root, yaml_path, yaml_hash, last_validation_json, integration_key, ownership_mode, config_source, read_only, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    const ins = db.prepare(`INSERT INTO esphome_devices (site_id, name, friendly_name, board_profile_id, chip, framework, transport, network_mode, status, serial_port, ip_address, hostname, mqtt_topic_root, yaml_path, yaml_hash, last_validation_json, integration_key, ownership_mode, config_source, read_only, encryption_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       siteId, canonicalName, payload.device_name || canonicalName, profile.id, profile.platform,
       payload.framework || profile.frameworkDefault || null,
       port && /^\/dev\//.test(port) ? 'usb' : 'ota',
@@ -779,7 +791,7 @@ function persistInstallState(db, { payload, profile, validation, yaml, yamlPath,
       /^\/dev\//.test(port || '') ? port : null,
       port && !/^\/dev\//.test(port || '') ? port : null,
       canonicalName,
-      mqttRoot, yamlPath || null, yamlHash, validationJson, integrationKey, ownershipMode, configSource, readOnly, now, now,
+      mqttRoot, yamlPath || null, yamlHash, validationJson, integrationKey, ownershipMode, configSource, readOnly, apiEncryptionKey, now, now,
     );
     deviceId = ins.lastInsertRowid;
   }

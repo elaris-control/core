@@ -1,8 +1,9 @@
 # ESPHome Onboarding UX (subsystem spec)
 
 > Spec-first plan for the next ESPHome UX increment, aligned with the invariants in
-> `docs/modules/esphome_safety.md`. Status: part 1 (discovery settings UI) and part 2
-> (Detect board UI) implemented; parts 3–5 specified, pending implementation.
+> `docs/modules/esphome_safety.md`. Status: parts 1 (discovery settings UI), 2 (Detect board
+> UI) and 3 (API encryption key in generated YAML + rotation endpoint) implemented;
+> parts 4–5 specified, pending implementation.
 
 ## 1. Discovery settings UI
 
@@ -26,7 +27,7 @@
   - searchable `GET /api/esphome/device-catalog?q=&limit=` results (title, name, link).
 - Never flashes, never writes YAML, never touches the DB.
 
-## 3. Generated `api:` block with encryption key (pending)
+## 3. Generated `api:` block with encryption key (implemented)
 
 - Every generated/imported device gets a stable API encryption key stored in
   `esphome_devices.encryption_key` (generate when missing; reuse on later regenerations;
@@ -37,8 +38,11 @@
     encryption:
       key: "<base64 key>"
   ```
+- `resolveConfig()` reuses the stored key or generates one for preview; `persistInstallState()`
+  persists it on the device row. `POST /api/esphome/devices/:id/rotate-api-key` (engineer) rotates
+  explicitly and returns the new key for reflashing. Native import keeps storing its key.
 - The key is used by the native import/session layer and is never logged in plaintext;
-  list endpoints must not expose it to non-engineer callers.
+  the regular device list endpoint does not select it.
 - Migration: existing devices receive a key and an `api:` block on their next YAML
   regenerate + OTA; existing native-imported devices keep their stored key.
 

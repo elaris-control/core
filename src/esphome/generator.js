@@ -1,5 +1,6 @@
 const { safeName } = require('./schema');
 const { findBoardBus } = require('./board_port_registry');
+const { isValidApiKey } = require('./api_key');
 
 // Escape a string for use inside YAML double-quoted scalars
 function yamlStr(s) {
@@ -509,6 +510,12 @@ function generateYAML({ profile, payload }) {
   lines.push('ota:');
   lines.push('  - platform: esphome');
   lines.push('');
+  if (isValidApiKey(payload.api_encryption_key)) {
+    lines.push('api:');
+    lines.push('  encryption:');
+    lines.push(`    key: "${yamlStr(String(payload.api_encryption_key).trim())}"`);
+    lines.push('');
+  }
 
   if (payload.use_ethernet && profile.ethernet) {
     lines.push('ethernet:');

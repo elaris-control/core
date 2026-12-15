@@ -6,6 +6,7 @@ const path = require('path');
 const { safeName } = require('../../esphome/schema');
 const { redactSavedConfig, configSiteId, cleanupStaleEsphomeDuplicates } = require('../../esphome/helpers');
 const { normalizeIntegrationKey, normalizeOwnershipMode, normalizeConfigSource, normalizeReadOnly } = require('../../esphome/schema');
+const { rotateDeviceApiKey } = require('../../esphome/api_key');
 
 function addStandardEspHomeTopics(topics, root, key) {
   var topicRoot = String(root || '').trim();
@@ -234,6 +235,28 @@ function mountDeviceRoutes({ app, db, cfgDir, mqttApi, nativeSessions, requireEn
     const configSource = String(row.config_source || '').trim().toLowerCase() === 'native_api' ? 'native_api' : (incomingManaged ? 'board_profile' : 'native_api');
     db.prepare('UPDATE esphome_devices SET ownership_mode=?, read_only=?, config_source=?, updated_at=?, deleted_at=NULL, deleted_reason=NULL WHERE id=?').run(ownershipMode, readOnly, configSource, new Date().toISOString(), row.id);
     res.json({ ok: true, id: row.id, ownership_mode: ownershipMode, read_only: readOnly, config_source: configSource });
+  });
+
+  // Rotate the native API encryption key for a device (explicit engineer action).
+  // The key is persisted in esphome_devices.encryption_key and returned so the
+  // engineer can flash/update the device; regular device list endpoints don't expose it.
+  app.post('/api/esphome/devices/:id/rotate-api-key', requireEngineerAccess, (req, res) => {
+    if (!db) return res.status(404).json({ ok: false, error: 'no_db' });
+    const raw = String(req.params.id || '').trim();
+    const row = db.prepare(`
+      SELECT id, name, site_id FROM esphome_devices
+      WHERE deleted_at IS NULL AND (CAST(id AS TEXT)=? OR lower(name)=lower(?))
+      ORDER BY id DESC LIMIT 1
+    `).get(raw, raw);
+    if (!row) return res.status(404).json({ ok: false, error: 'not_found' });
+    if (access && !access.canAccessSite(req, row.site_id)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    try {
+      const out = rotateDeviceApiKey(db, row.name);
+      if (!out.ok) return res.status(400).json(out);
+      res.json({ ok: true, device_id: out.device_id, encryption_key: out.encryption_key, rotate: true });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: String(e?.message || e) });
+    }
   });
 
   app.delete('/api/esphome/devices/:id/stale-io', requireEngineerAccess, (req, res) => {
