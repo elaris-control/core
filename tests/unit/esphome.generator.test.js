@@ -49,7 +49,7 @@ describe('ESPHome generator / overrides', () => {
     expect(yaml).toContain('payload: \'{"device"');
     // Profile i2c (numeric pins) and board-port lookup (GPIO labels) must not
     // produce a duplicate bus definition.
-    expect((yaml.match(/- id: bus_a/g) || []).length).toBe(1);
+    expect((yaml.match(/^\s*id: bus_a\s*$/gm) || []).length).toBe(1);
   });
 
   it('uses canonical relay/DI keys as ESPHome entity names', () => {
