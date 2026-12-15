@@ -221,7 +221,7 @@ wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
 
-# GOOD — literal values
+# GOOD — literal values (use your own credentials; these are placeholders)
 wifi:
   ssid: "YOUR_WIFI_SSID"
   password: "YOUR_WIFI_PASSWORD"
