@@ -827,6 +827,16 @@ db.exec(`
 
   const rawGroup = String(group || '').trim().toLowerCase();
   if (rawGroup === 'cmnd') return { ok: false, reason: 'command_topic_ignored', deviceId: resolveDeviceId(deviceId) };
+  if (rawGroup === 'meta') {
+    const resolved = resolveDeviceId(deviceId);
+    // Device availability status is metadata, not an IO point. Clean up any legacy
+    // pending row created by older builds when the device reports its status.
+    try {
+      db.prepare(`DELETE FROM pending_io WHERE device_id=? AND group_name='tele' AND key=? AND ha_component IS NULL AND ha_config IS NULL AND ha_discovery_topic IS NULL`)
+        .run(resolved, String(key || '').trim());
+    } catch (_) {}
+    return { ok: false, reason: 'meta_topic_ignored', deviceId: resolved };
+  }
 
   deviceId = resolveDeviceId(deviceId);
   const canonical = canonicalizePendingIdentity({ deviceId, group, key, source, boardProfileId });

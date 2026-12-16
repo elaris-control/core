@@ -95,6 +95,7 @@ function rowHTML(p, zones) {
 
     <select data-type="${p.id}" style="padding:10px 12px;border-radius:12px;border:1px solid var(--line)">
       <option value="sensor" ${suggested==="sensor" ? "selected":""}>sensor</option>
+      <option value="di" ${suggested==="di" ? "selected":""}>di (digital input)</option>
       <option value="relay" ${suggested==="relay" ? "selected":""}>relay</option>
       <option value="ao" ${suggested==="ao" ? "selected":""}>ao (analog out)</option>
     </select>

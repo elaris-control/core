@@ -403,6 +403,10 @@
     const meta = pendingMeta(p);
     const metaClass = String(meta && meta.entity_class || '').trim().toUpperCase();
     if (metaClass === 'DO' || metaClass === 'DI' || metaClass === 'AI' || metaClass === 'AO') return metaClass;
+    const comp = String(p.ha_component || '').trim().toLowerCase();
+    if (comp === 'switch') return 'DO';
+    if (comp === 'binary_sensor') return 'DI';
+    if (comp === 'number') return 'AO';
     const group = String(p.group_name || '').toLowerCase();
     const key = String(p.key || '').toLowerCase();
     if (key.startsWith('ao_') || key.startsWith('pwm_') || key.startsWith('dimmer_')) return 'AO';

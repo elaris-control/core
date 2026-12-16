@@ -169,6 +169,22 @@ describe('MQTT pipeline over a real broker (embedded Aedes)', () => {
     expect(api.findEspHomeRegistry('attic-node').status).toBe('online');
   });
 
+  it('keeps device status out of pending IO and preserves binary_sensor component metadata', async () => {
+    const { api, client } = await openHarness();
+
+    await publish(client, 'a6-test/status', 'online');
+    await publish(client, 'a6-test/binary_sensor/exp3_in1/state', 'OFF');
+    await waitFor(
+      () => api.listPendingIO.all().some((row) => row.device_id === 'a6-test' && row.key === 'exp3_in1'),
+      'pending binary_sensor for a6-test',
+    );
+    await new Promise((resolve) => setTimeout(resolve, 120));
+
+    const rows = api.listPendingIO.all().filter((row) => row.device_id === 'a6-test');
+    expect(rows.map((row) => row.key)).toEqual(['exp3_in1']);
+    expect(rows[0]).toMatchObject({ group_name: 'tele', ha_component: 'binary_sensor' });
+  });
+
   it('esphome_autodiscover = 0 suppresses unknown standard-topic devices', async () => {
     const { api, client } = await openHarness();
     api.setAppSetting('esphome_autodiscover', '0');

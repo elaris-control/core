@@ -1,6 +1,7 @@
 'use strict';
 // src/api/entities_routes.js — /api/entities, /api/pending-io, /api/blocked-io
 const express = require('express');
+const { HA_COMPONENT_TYPE } = require('../mqtt_topics');
 const { getCatalogProfile } = require('../esphome/profile_registry');
 const { parseEsphomeYaml } = require('../esphome/yaml_importer');
 const fs = require('fs');
@@ -69,12 +70,16 @@ function initEntitiesRoutes({ dbApi, requireEngineerAccess }) {
         const ent = meta?.entities?.get(String(row.key || '').trim()) || null;
 
         // Suggested IO type for the approve UI: discovery metadata wins, then the
-        // group default (state = controllable output, tele = reading).
+        // standard/HA component mapping, then the group default
+        // (state = controllable output, tele = reading).
         let suggestedType = null;
         try {
           const cfg = row.ha_config ? JSON.parse(row.ha_config) : null;
           suggestedType = cfg?._elaris?.io_type || null;
         } catch (_) {}
+        if (!suggestedType && row.ha_component && HA_COMPONENT_TYPE[row.ha_component]) {
+          suggestedType = HA_COMPONENT_TYPE[row.ha_component];
+        }
         if (!suggestedType) {
           suggestedType = String(row.group_name || '').toLowerCase() === 'state' ? 'relay' : 'sensor';
         }

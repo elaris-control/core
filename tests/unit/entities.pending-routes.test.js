@@ -133,4 +133,31 @@ describe('GET /pending-io is read-only', () => {
     expect(byKey.hvac_setpoint.suggested_type).toBe('ao');
     expect(byKey.hvac_mode_heat.suggested_type).toBe('relay');
   });
+
+  it('suggests standard ESPHome component types and ignores device status meta', () => {
+    const api = openTempDb();
+    api.upsertEspHomeRegistry({ deviceId: 'std-dev', createIfMissing: true, status: 'online' });
+    const ts = Date.now();
+    api.noteDeviceAndMaybePendingIO({ deviceId: 'std-dev', group: 'tele', key: 'exp3_in1', value: 'OFF', ts, retained: false, component: 'binary_sensor' });
+    api.noteDeviceAndMaybePendingIO({ deviceId: 'std-dev', group: 'state', key: 'exp3_out1', value: 'OFF', ts, retained: false, component: 'switch' });
+    api.noteDeviceAndMaybePendingIO({ deviceId: 'std-dev', group: 'state', key: 'setpoint', value: '21', ts, retained: false, component: 'number' });
+    api.noteDeviceAndMaybePendingIO({ deviceId: 'std-dev', group: 'tele', key: 'temp', value: '21.5', ts, retained: false, component: 'sensor' });
+
+    // Legacy meta-status pending rows created by older builds are cleaned on status.
+    api.db.prepare(`INSERT INTO pending_io (device_id, key, group_name, first_seen, last_seen) VALUES (?,?,?,?,?)`)
+      .run('std-dev', 'status', 'tele', ts, ts);
+    const meta = api.noteDeviceAndMaybePendingIO({ deviceId: 'std-dev', group: 'meta', key: 'status', value: 'online', ts, retained: false });
+
+    expect(meta.ok).toBe(false);
+    expect(meta.reason).toBe('meta_topic_ignored');
+
+    const router = initEntitiesRoutes({ dbApi: api, requireEngineerAccess: (_q, _s, next) => next && next() });
+    const res = callGet(router, '/pending-io');
+    const byKey = Object.fromEntries(res.body.pending.map((row) => [row.key, row]));
+    expect(byKey.exp3_in1.suggested_type).toBe('di');
+    expect(byKey.exp3_out1.suggested_type).toBe('relay');
+    expect(byKey.setpoint.suggested_type).toBe('ao');
+    expect(byKey.temp.suggested_type).toBe('sensor');
+    expect(byKey.status).toBeUndefined();
+  });
 });
