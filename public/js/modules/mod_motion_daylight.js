@@ -19,7 +19,7 @@ function analyzeMotionDaylightMappings(currentMappings = {}) {
   const relays = [relay, relay2, relay3, relay4].filter(Boolean);
   if (new Set(relays).size < relays.length) issues.push({ severity: 'warn', message: 'Same relay mapped more than once.' });
 
-  const readiness = issues.some(i => i.severity === 'bad') ? 'Needs fix' : issues.some(i => i.severity === 'warn') ? 'Check mappings' : 'Ready';
+  const readiness = issues.some(i => i.severity === 'bad') ? 'Needs fixes' : issues.some(i => i.severity === 'warn') ? 'Check mappings' : 'Ready';
   return { relay, relay2, relay3, relay4, switchDi, pir, lux, issues, readiness, relayCount: relays.length };
 }
 

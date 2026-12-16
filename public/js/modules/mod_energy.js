@@ -14,7 +14,7 @@ function analyzeEnergyMappings(currentMappings={}) {
   if (!Number.isFinite(tariff) || tariff < 0) issues.push({ severity:'warn', message:'Tariff should be a positive number.' });
   if (!Number.isFinite(resetHour) || resetHour < 0 || resetHour > 23) issues.push({ severity:'bad', message:'Daily reset hour must be between 0 and 23.' });
   if (Number.isFinite(alertAbove) && alertAbove < 0) issues.push({ severity:'warn', message:'Alert threshold should be 0 or higher.' });
-  const readiness = issues.some(i=>i.severity==='bad') ? 'Needs fixes' : (issues.some(i=>i.severity==='warn') ? 'Check settings' : 'Ready');
+  const readiness = issues.some(i=>i.severity==='bad') ? 'Needs fixes' : (issues.some(i=>i.severity==='warn') ? 'Check mappings' : 'Ready');
   return { power, relay, tariff, resetHour, alertAbove, issues, readiness };
 }
 

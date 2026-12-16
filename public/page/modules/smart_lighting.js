@@ -64,6 +64,7 @@
       var active = scenarios.find(function(s){ return s.id === activeId; }) || null;
       var enabledScenarios = scenarios.filter(function(s){ return s.enabled !== false; });
       var lastReason = state.last_reason || 'No active scenario';
+      var paused = !!lData.paused;
 
       var inputMappings  = (inst.mappings || []).filter(function(m){ return m.io_id && (m.input_key.startsWith('di_') || m.input_key.startsWith('ai_')); });
 
@@ -75,17 +76,18 @@
       var h = '';
 
       // Header
-      var statusColor = state.status === 'panic' ? '#ef4444' : active ? '#f0c040' : 'var(--muted2)';
+      var statusColor = paused ? '#f59e0b' : (state.status === 'panic' ? '#ef4444' : active ? '#f0c040' : 'var(--muted2)');
       var headerBtns = '<button onclick="window._slActivate('+inst.id+',null)" style="padding:9px 12px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text);font-size:12px;font-weight:800;cursor:pointer">Off</button>';
       if (state.manual_override) {
         headerBtns += ' <button onclick="window._slRelease('+inst.id+')" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(245,158,11,.3);background:rgba(245,158,11,.08);color:#f59e0b;font-size:12px;font-weight:800;cursor:pointer">Auto</button>';
       }
-      h += W.cardHeader('Smart Lighting', active ? active.name : 'Idle', statusColor, lastReason, headerBtns);
+      h += W.cardHeader('Smart Lighting', active ? active.name : 'IDLE', statusColor, lastReason, headerBtns);
 
       // Chips
       var chips = [];
       var statusText = state.status || (active ? 'active' : 'idle');
       chips.push({ label: String(statusText).toUpperCase(), color: statusColor, borderColor: active ? 'rgba(240,192,64,.28)' : 'var(--line)' });
+      if (paused)                                        chips.push({ label: 'PAUSED',     color: '#f59e0b',  borderColor: 'rgba(245,158,11,.35)' });
       if (String(settings.test_mode || '0') === '1')     chips.push({ label: 'TEST MODE',  color: '#ffd978',  borderColor: 'rgba(255,201,71,.35)' });
       if (state.manual_override)                         chips.push({ label: 'MANUAL',     color: '#f59e0b',  borderColor: 'rgba(245,158,11,.35)' });
       if (state.motion_active)                           chips.push({ label: 'MOTION',     color: '#22d97a',  borderColor: 'rgba(34,217,122,.35)' });
@@ -140,6 +142,8 @@
         var ioParams = inputMappings.map(function(m){ return m.io_id; }).join(',');
         h += '<a href="/history.html?io='+ioParams+'" style="display:block;text-align:center;font-size:11px;color:var(--blue);padding-top:8px">\ud83d\udcc8 View sensor history</a>';
       }
+
+      if (typeof canEngineerUI === 'function' && canEngineerUI()) h += W.pauseBtn(inst.id, paused);
 
       return h;
     }).catch(function(e){

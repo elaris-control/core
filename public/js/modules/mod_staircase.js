@@ -23,7 +23,7 @@ function analyzeStaircaseMappings(currentMappings = {}) {
   const inputs = [...buttons, pir].filter(Boolean);
   if (new Set(inputs).size < inputs.length) issues.push({ severity: 'warn', message: 'Same button/PIR mapped more than once.' });
 
-  const readiness = issues.some(i => i.severity === 'bad') ? 'Needs output' : issues.some(i => i.severity === 'warn') ? 'Check inputs' : 'Ready';
+  const readiness = issues.some(i => i.severity === 'bad') ? 'Needs fixes' : issues.some(i => i.severity === 'warn') ? 'Check mappings' : 'Ready';
   return { relay, relay2, relay3, relay4, buttons, pir, issues, readiness, relayCount: relays.length };
 }
 

@@ -1,5 +1,5 @@
 // public/page/modules/dimming_lighting.js
-// Dimming Lighting widget — aligned with Lighting module layout.
+// Dimming Lighting widget — aligned with the shared Lighting module layout.
 (function () {
   'use strict';
 
@@ -43,9 +43,11 @@
 
   function renderDimmingLighting(inst) {
     return api('/automation/status/' + inst.id).then(function (liveData) {
+      liveData = liveData || {};
       var values = liveData.values || {};
       var settings = liveData.settings || {};
       var state = liveData.state || {};
+      var paused = !!liveData.paused;
 
       var savedLevel = settings._level != null ? Number(settings._level) : null;
       var aoLevel = values.ao != null ? Number(values.ao) : null;
@@ -59,53 +61,46 @@
 
       var isOn = level > 0 || !!state.output_on || relayOn;
       var lastReason = state.last_reason || (liveData.lastLog && liveData.lastLog[0] && liveData.lastLog[0].reason) || 'No recent action';
-      var reasonTitle = esc(lastReason);
       var testMode = String(settings.test_mode || '0') === '1';
       var source = /double-tap/i.test(lastReason) ? 'double-tap' : /widget/i.test(lastReason) ? 'widget' : 'buttons';
       var sourceLabelMap = { 'double-tap': 'Double-tap', widget: 'Widget', buttons: 'Buttons' };
+      var sourceLabel = sourceLabelMap[source] || 'Buttons';
       var step = Number(settings.step || 10);
       var upLevel = Number(settings.double_tap_up_level || 100);
       var downLevel = Number(settings.double_tap_down_level || 0);
 
       var h = '<div style="display:flex;flex-direction:column;gap:10px">';
 
-      h += '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">';
-      h += '<div>';
-      h += '<div style="font-size:11px;color:var(--muted2);font-weight:800;letter-spacing:.04em;text-transform:uppercase">Lighting</div>';
-      h += '<div title="' + reasonTitle + '" style="margin-top:3px;font-size:24px;font-weight:900;color:' + (isOn ? '#f5c842' : 'var(--muted2)') + '">' + level + '%</div>';
-      h += '<div style="font-size:11px;color:var(--muted2);margin-top:2px">' + esc(sourceLabelMap[source] || 'Buttons') + ' • ' + esc(lastReason.length > 42 ? (lastReason.slice(0, 42) + '...') : lastReason) + '</div>';
-      h += '</div>';
-      h += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">';
-      h += '<button onclick="window._dimmingToggle(' + inst.id + ',' + (isOn ? 1 : 0) + ')" style="padding:9px 14px;border-radius:10px;border:1px solid ' + (isOn ? 'rgba(245,200,66,.5)' : 'var(--line2)') + ';background:' + (isOn ? 'rgba(245,200,66,.15)' : 'rgba(255,255,255,.05)') + ';color:' + (isOn ? '#f5c842' : 'var(--text)') + ';font-size:12px;font-weight:800;cursor:pointer">' + (isOn ? 'Turn OFF' : 'Turn ON') + '</button>';
-      h += '</div>';
-      h += '</div>';
+      var actions = '<button onclick="window._dimmingToggle(' + inst.id + ',' + (isOn ? 1 : 0) + ')" style="padding:9px 14px;border-radius:10px;border:1px solid ' + (isOn ? 'rgba(245,200,66,.5)' : 'var(--line2)') + ';background:' + (isOn ? 'rgba(245,200,66,.15)' : 'rgba(255,255,255,.05)') + ';color:' + (isOn ? '#f5c842' : 'var(--text)') + ';font-size:12px;font-weight:800;cursor:pointer">' + (isOn ? 'Turn OFF' : 'Turn ON') + '</button>';
+      h += W.cardHeader('Dimming Lighting', level + '%', isOn ? '#f5c842' : 'var(--muted2)', sourceLabel + ' \u00b7 ' + lastReason, actions);
 
-      h += '<div style="display:flex;gap:6px;flex-wrap:wrap">';
-      h += '<span style="background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;color:' + (isOn ? '#22d97a' : 'var(--muted2)') + '">' + (isOn ? 'LIGHT ON' : 'LIGHT OFF') + '</span>';
-      if (testMode) h += '<span style="background:rgba(255,201,71,.08);border:1px solid rgba(255,201,71,.35);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;color:#ffd978">TEST MODE</span>';
-      if (relayOn) h += '<span style="background:rgba(34,217,122,.08);border:1px solid rgba(34,217,122,.28);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;color:#22d97a">RELAY ON</span>';
-      h += '<span style="background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;color:var(--muted2)">STEP ' + esc(step) + '%</span>';
-      h += '</div>';
+      var chips = [];
+      chips.push({ label: isOn ? 'LIGHT ON' : 'LIGHT OFF', color: isOn ? '#22d97a' : 'var(--muted2)', borderColor: isOn ? 'rgba(34,217,122,.35)' : 'var(--line)' });
+      if (paused) chips.push({ label: 'PAUSED', color: '#f59e0b', borderColor: 'rgba(245,158,11,.35)' });
+      if (testMode) chips.push({ label: 'TEST MODE', color: '#ffd978', borderColor: 'rgba(255,201,71,.35)' });
+      if (relayOn) chips.push({ label: 'RELAY ON', color: '#22d97a', borderColor: 'rgba(34,217,122,.28)' });
+      chips.push({ label: 'STEP ' + step + '%', color: 'var(--muted2)', borderColor: 'var(--line)' });
+      h += W.chipRow(chips);
 
       h += '<div style="display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center">';
       h += '<span style="font-size:11px;color:var(--muted2);font-weight:700">DIM</span>';
-      h += '<input type="range" min="0" max="100" value="' + level + '" style="width:100%" oninput="this.nextElementSibling.textContent=this.value+\'%\'" onchange="window._dimmingSetLevel(' + inst.id + ',this.value)">';
+      h += '<input type="range" min="0" max="100" value="' + level + '" style="width:100%;accent-color:#f5c842" oninput="this.nextElementSibling.textContent=this.value+\'%\'" onchange="window._dimmingSetLevel(' + inst.id + ',this.value)">';
       h += '<span style="font-size:11px;color:var(--muted2);min-width:38px;text-align:right">' + level + '%</span>';
       h += '</div>';
 
+      var btnStyle = 'flex:1;padding:9px 14px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text);font-size:12px;font-weight:800;cursor:pointer';
       h += '<div style="display:flex;gap:8px">';
-      h += '<button class="btn btn-sm" style="flex:1" onclick="window._dimmingAdjust(' + inst.id + ',\'down\')">▼ Down</button>';
-      h += '<button class="btn btn-sm" style="flex:1;background:#f5c842;color:#000;border-color:#f5c842" onclick="window._dimmingAdjust(' + inst.id + ',\'up\')">▲ Up</button>';
+      h += '<button onclick="window._dimmingAdjust(' + inst.id + ',\'down\')" style="' + btnStyle + '">\u25bc Down</button>';
+      h += '<button onclick="window._dimmingAdjust(' + inst.id + ',\'up\')" style="' + btnStyle + '">\u25b2 Up</button>';
       h += '</div>';
 
-      h += '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">';
-      function miniStat(label, val, hi) {
-        return '<div style="border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:10px;padding:8px 9px"><div style="font-size:10px;color:var(--muted2);font-weight:800;letter-spacing:.04em;text-transform:uppercase">' + label + '</div><div style="margin-top:3px;font-size:12px;font-weight:800;color:' + (hi ? '#22d97a' : 'var(--text)') + '">' + val + '</div></div>';
-      }
-      h += miniStat('Source', esc(sourceLabelMap[source] || 'Buttons'), false);
-      h += miniStat('Double Up', esc(upLevel) + '%', upLevel > 0);
-      h += miniStat('Double Down', esc(downLevel) + '%', downLevel > 0);
-      h += '</div>';
+      h += W.statGrid([
+        { label: 'Source', value: sourceLabel },
+        { label: 'Double Up', value: upLevel + '%', highlight: upLevel > 0 },
+        { label: 'Double Down', value: downLevel + '%', highlight: downLevel > 0 }
+      ]);
+
+      if (typeof canEngineerUI === 'function' && canEngineerUI()) h += W.pauseBtn(inst.id, paused);
 
       h += '</div>';
       return h;
@@ -117,7 +112,7 @@
   window.MODULE_ACCENT = window.MODULE_ACCENT || {};
   window.MODULE_ICON = window.MODULE_ICON || {};
   window.MODULE_ACCENT[MODULE_ID] = '#f5c842';
-  window.MODULE_ICON[MODULE_ID] = '💡';
+  window.MODULE_ICON[MODULE_ID] = '\ud83d\udca1';
 
   window._dimmingAdjust = dimmingAdjust;
   window._dimmingSetLevel = dimmingSetLevel;

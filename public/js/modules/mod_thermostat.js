@@ -113,7 +113,7 @@ function analyzeThermostatMappings(currentMappings={}) {
   const zonesWithTemp = zones.filter(z => z.temp).length;
   const zonesWithOutput = zones.filter(z => z.output).length;
   const zonesWithPump = zones.filter(z => z.pump).length;
-  const readiness = issues.some(i => i.severity === 'bad') ? 'Needs fixes' : (issues.some(i => i.severity === 'warn') ? 'Check warnings' : 'Ready to save');
+  const readiness = issues.some(i => i.severity === 'bad') ? 'Needs fixes' : (issues.some(i => i.severity === 'warn') ? 'Check mappings' : 'Ready');
 
   return { centralPump, legacy, zones, issues, configuredZones, zonesWithCall, zonesWithTemp, zonesWithOutput, zonesWithPump, readiness };
 }

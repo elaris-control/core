@@ -21,7 +21,7 @@ function analyzeSmartLightingMappings(currentMappings={}) {
     if (labels.length > 1) issues.push({ severity:'warn', message:`The same IO is reused for ${labels.join(', ')}.` });
   });
 
-  const readiness = issues.some(i=>i.severity==='bad') ? 'Needs outputs' : (issues.some(i=>i.severity==='warn') ? 'Check mappings' : 'Ready');
+  const readiness = issues.some(i=>i.severity==='bad') ? 'Needs fixes' : (issues.some(i=>i.severity==='warn') ? 'Check mappings' : 'Ready');
   return { outputs, inputs, issues, readiness };
 }
 

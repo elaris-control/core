@@ -21,7 +21,7 @@ function analyzeInterlockedSwitchesMappings(currentMappings = {}) {
   if (new Set(relays).size < relays.length) issues.push({ severity: 'warn', message: 'Same relay mapped more than once.' });
   if (new Set(switches).size < switches.length) issues.push({ severity: 'warn', message: 'Same switch DI mapped more than once.' });
 
-  const readiness = issues.some(i => i.severity === 'bad') ? 'Needs fixes' : issues.some(i => i.severity === 'warn') ? 'Check inputs' : 'Ready';
+  const readiness = issues.some(i => i.severity === 'bad') ? 'Needs fixes' : issues.some(i => i.severity === 'warn') ? 'Check mappings' : 'Ready';
   return { switches, relays, issues, readiness };
 }
 

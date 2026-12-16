@@ -19,7 +19,7 @@ function analyzeMaintenanceMappings(currentMappings={}) {
     if (mapped.some(e => e.idx===n.idx) && !n.value) issues.push({ severity:'warn', message:`Give equipment ${n.idx} a friendly name for notifications.` });
   });
   [...ioUse.entries()].forEach(([ioId, labels]) => { if (labels.length > 1) issues.push({ severity:'warn', message:`The same IO is reused for ${labels.join(', ')}.` }); });
-  const readiness = issues.some(i=>i.severity==='bad') ? 'Needs fixes' : (issues.some(i=>i.severity==='warn') ? 'Check settings' : 'Ready');
+  const readiness = issues.some(i=>i.severity==='bad') ? 'Needs fixes' : (issues.some(i=>i.severity==='warn') ? 'Check mappings' : 'Ready');
   return { equipments, mapped, intervals, names, issues, readiness };
 }
 

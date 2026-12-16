@@ -63,7 +63,7 @@ async function renderSolar(inst){
   var manualSpd=parseFloat(sp.manual_speed||50);
   var hasInverter=(inst.mappings||[]).some(function(m){return m.input_key==='pump_speed'&&m.io_id;});
   var history=(hRes&&hRes.history)||{};
-  var statusLabel = isPaused ? 'Paused' : (pumpOn ? 'Running' : 'Idle');
+  var statusLabel = isPaused ? 'PAUSED' : (pumpOn ? 'RUNNING' : 'IDLE');
   var statusColor = isPaused ? '#f59e0b' : (pumpOn ? '#22d97a' : 'var(--muted2)');
   var h='';
   h+=W.cardHeader('Solar System', statusLabel, statusColor,
@@ -94,7 +94,7 @@ async function renderSolar(inst){
     h+='</div>';
   }
   h+='<button onclick="toggleSolarForce('+inst.id+','+forceOn+')" style="width:100%;margin-top:12px;padding:9px;border-radius:9px;border:1px solid '+(forceOn?'rgba(34,197,94,.5)':'var(--line2)')+';background:'+(forceOn?'rgba(34,197,94,.15)':'rgba(255,255,255,.03)')+';color:'+(forceOn?'#22c55e':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(forceOn?'\u25cf Force ON \u2014 Return to Auto':'\ud83d\udd34 Force Pump ON')+'</button>';
-  h+='<button onclick="toggleSolarPause('+inst.id+','+isPaused+')" style="width:100%;margin-top:6px;padding:9px;border-radius:9px;border:1px solid '+(isPaused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(isPaused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(isPaused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(isPaused?'\u25b6 Resume':'\u23f8 Pause Automation')+'</button>';
+  if(canEngineerUI()) h+=W.pauseBtn(inst.id, isPaused);
   return h;
 }
 
@@ -352,7 +352,7 @@ async function renderIrrigation(inst){
       configured.forEach(function(i){ h+='<button onclick="irrigationCommand('+inst.id+',\'run_zone\',{zone:'+i+'})" class="btn btn-sm ghost" style="flex:1 1 90px">Run Z'+i+'</button>'; });
       h+='</div>';
     }
-    h+='<button onclick="toggleIrrigationPause('+inst.id+','+paused+')" style="width:100%;margin-top:10px;padding:9px;border-radius:9px;border:1px solid '+(paused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(paused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(paused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(paused?'▶ Resume':'⏸ Pause')+'</button>';
+    h+=W.pauseBtn(inst.id, paused);
   }
   return h;
 }
@@ -402,7 +402,7 @@ async function renderWaterManager(inst){
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">';
     h+='<button onclick="waterManagerCommand('+inst.id+',\'reset_alarm\')" class="btn btn-sm" style="flex:1 1 160px">🧯 Reset Alarm</button>';
     h+='</div>';
-    h+='<button onclick="toggleThermoPause('+inst.id+','+paused+')" style="width:100%;margin-top:10px;padding:9px;border-radius:9px;border:1px solid '+(paused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(paused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(paused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(paused?'▶ Resume':'⏸ Pause')+'</button>';
+    h+=W.pauseBtn(inst.id, paused);
   }
   return h;
 }
@@ -442,7 +442,7 @@ async function renderLoadShifter(inst){
       h+='</div>'; });
     h+='</div>';
   }
-  if(canEngineerUI()) h+='<button onclick="toggleThermoPause('+inst.id+','+paused+')" style="width:100%;margin-top:4px;padding:9px;border-radius:9px;border:1px solid '+(paused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(paused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(paused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(paused?'▶ Resume':'⏸ Pause')+'</button>';
+  if(canEngineerUI()) h+=W.pauseBtn(inst.id, paused);
   return h;
 }
 
@@ -497,7 +497,7 @@ async function renderPresenceSimulator(inst){
     h+='</div>';
   }
   if(canEngineerUI()){
-    h+='<button onclick="toggleThermoPause('+inst.id+','+paused+')" style="width:100%;margin-top:4px;padding:9px;border-radius:9px;border:1px solid '+(paused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(paused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(paused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(paused?'▶ Resume':'⏸ Pause')+'</button>';
+    h+=W.pauseBtn(inst.id, paused);
   }
   return h;
 }
@@ -781,7 +781,7 @@ async function renderPoolSpa(inst){
     h+='<button onclick="poolSpaResetFault('+inst.id+',1)" style="padding:8px;border-radius:9px;border:1px solid rgba(255,107,107,.3);background:rgba(255,107,107,.08);color:#ff6b6b;font-size:11px;font-weight:800;cursor:pointer">Reset HP1 Fault</button>';
     if(hasSource2) h+='<button onclick="poolSpaResetFault('+inst.id+',2)" style="padding:8px;border-radius:9px;border:1px solid rgba(255,107,107,.3);background:rgba(255,107,107,.08);color:#ff6b6b;font-size:11px;font-weight:800;cursor:pointer;grid-column:span 2">Reset HP2 Fault</button>';
     h+='</div>';
-    h+='<button onclick="togglePoolSpaPause('+inst.id+','+paused+')" style="width:100%;margin-top:8px;padding:9px;border-radius:9px;border:1px solid '+(paused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(paused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(paused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(paused?'▶ Resume':'⏸ Pause')+'</button>';
+    h+=W.pauseBtn(inst.id, paused);
   }
 
   h+='</div>';
@@ -841,7 +841,7 @@ async function refreshAll(){ clearTimeout(_rt); for(var i=0;i<pstate._instances.
     var d=await api('/modules/instances');
     var all=(d.instances||[]).filter(function(i){return i.active!==false;});
     var show=[]; var title='';
-    if(mf){ show=all.filter(function(i){return i.module_id===mf;}); title=(MODULE_ICON[mf]||'')+' '+mf.charAt(0).toUpperCase()+mf.slice(1); }
+    if(mf){ show=all.filter(function(i){return i.module_id===mf;}); var mdef=show[0]&&show[0].definition; title=mdef ? ((mdef.icon||'')+' '+mdef.name) : ((MODULE_ICON[mf]||'')+' '+String(mf||'').replace(/_/g,' ').replace(/\b\w/g,function(c){return c.toUpperCase();})); }
     else if(pid){ var nd=await fetch('/api/nav/pages').then(function(r){return r.json();}).catch(function(){return{pages:[]};});
       var pg=(nd.pages||[]).find(function(p){return p.id===pid;});
       if(pg){var ids=JSON.parse(pg.instances_json||'[]');show=all.filter(function(i){return ids.indexOf(i.id)!==-1;});title=(pg.icon||'')+' '+pg.name;} }
@@ -989,7 +989,7 @@ async function renderStaircase(inst){
     { label:'PIR', value: motion ? 'Detected' : 'Idle', highlight: motion },
     { label:'Timer', value: timerRemaining>0 ? (timerRemaining+'s') : '0s', highlight: timerRemaining>0 }
   ]);
-  if(canEngineerUI()) h+='<button onclick="toggleLightPause('+inst.id+','+isPaused+')" style="width:100%;margin-top:2px;padding:8px;border-radius:9px;border:1px solid '+(isPaused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(isPaused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(isPaused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(isPaused?'▶ Resume':'⏸ Pause Automation')+'</button>';
+  if(canEngineerUI()) h+=W.pauseBtn(inst.id, isPaused);
   return h;
 }
 async function manualStaircase(id,isOn){ try{await api('/automation/staircase/'+id+'/manual',{method:'POST',body:JSON.stringify({on:!isOn})});}catch(e){toast('Cannot control');} setTimeout(function(){rerenderInstance(id);},220); }
@@ -1010,11 +1010,11 @@ async function renderAwning(inst){
 
   // Determine visual state from last log or relay states
   var relayOpen=v.relay_open==='ON', relayClosed=v.relay_close==='ON';
-  var stateLabel='Unknown'; var stateColor='var(--muted2)';
-  if(relayOpen){stateLabel='Opening…';stateColor='#22d97a';}
-  else if(relayClosed){stateLabel='Closing…';stateColor='#f59e0b';}
-  else if(lastReason.toLowerCase().includes('deploy')||lastReason.toLowerCase().includes('open')){stateLabel='Open';stateColor='#22d97a';}
-  else if(lastReason.toLowerCase().includes('retract')||lastReason.toLowerCase().includes('clos')){stateLabel='Closed';stateColor='#f59e0b';}
+  var stateLabel='UNKNOWN'; var stateColor='var(--muted2)';
+  if(relayOpen){stateLabel='OPENING';stateColor='#22d97a';}
+  else if(relayClosed){stateLabel='CLOSING';stateColor='#f59e0b';}
+  else if(lastReason.toLowerCase().includes('deploy')||lastReason.toLowerCase().includes('open')){stateLabel='OPEN';stateColor='#22d97a';}
+  else if(lastReason.toLowerCase().includes('retract')||lastReason.toLowerCase().includes('clos')){stateLabel='CLOSED';stateColor='#f59e0b';}
 
   var h='';
   h+=W.cardHeader('Awning / Blind Control', stateLabel, stateColor, lastReason);
@@ -1046,7 +1046,7 @@ async function renderAwning(inst){
 
   // Pause
   if(canEngineerUI()){
-    h+='<button onclick="toggleAwningPause('+inst.id+','+isPaused+')" style="width:100%;margin-top:6px;padding:8px;border-radius:9px;border:1px solid '+(isPaused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(isPaused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(isPaused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(isPaused?'▶ Resume':'⏸ Pause Automation')+'</button>';
+    h+=W.pauseBtn(inst.id, isPaused);
   }
   return h;
 }
@@ -1192,7 +1192,7 @@ async function renderEnergy(inst){
   }
 
   if(canEngineerUI()){
-    h+='<button onclick="toggleEnergyPause('+inst.id+','+paused+')" style="width:100%;margin-top:10px;padding:8px;border-radius:9px;border:1px solid '+(paused?'rgba(245,158,11,.4)':'var(--line2)')+';background:'+(paused?'rgba(245,158,11,.1)':'rgba(255,255,255,.03)')+';color:'+(paused?'#f59e0b':'var(--muted2)')+';font-size:12px;font-weight:800;cursor:pointer">'+(paused?'▶ Resume':'⏸ Pause Monitoring')+'</button>';
+    h+=W.pauseBtn(inst.id, paused);
   }
   return h;
 }

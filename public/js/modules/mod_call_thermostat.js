@@ -42,10 +42,10 @@ function renderCallThermostatCommissioningSummary(currentMappings = {}) {
         <div class="thermo-stat"><div class="thermo-stat-k">Output relay</div><div class="thermo-stat-v">${a.output ? 'Mapped' : 'Required'}</div></div>
         <div class="thermo-stat"><div class="thermo-stat-k">Pump</div><div class="thermo-stat-v">${a.pump ? 'Mapped' : 'Optional'}</div></div>
       </div>
-      <div class="thermo-summary-sub" style="margin:6px 0 4px">Inputs</div>
-      <div class="thermo-zone-sum">${inPills}</div>
       <div class="thermo-summary-sub" style="margin:6px 0 4px">Outputs</div>
       <div class="thermo-zone-sum">${outPills}</div>
+      <div class="thermo-summary-sub" style="margin:6px 0 4px">Inputs</div>
+      <div class="thermo-zone-sum">${inPills}</div>
       ${issuesHtml}
     </div>`;
 }
