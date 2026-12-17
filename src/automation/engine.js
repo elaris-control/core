@@ -331,22 +331,88 @@ class AutomationEngine {
   pruneExpiredIOOverrides() {
     let changed = false;
     const now = Date.now();
+    const expiredIds = [];
     for (const [id, raw] of Array.from(this.ioOverrides.entries())) {
       const ov = this._normalizeIOOverrideEntry(id, raw);
       if (!ov || (!ov.permanent && Number.isFinite(ov.expires_at) && ov.expires_at <= now)) {
         this.ioOverrides.delete(id);
         try { this._deleteIORuntimeOverride.run(id); } catch (_) {}
+        expiredIds.push(id);
         changed = true;
         continue;
       }
       if (raw !== ov) this.ioOverrides.set(id, ov);
     }
-    if (changed) {
+    if (expiredIds.length) {
+      this._restoreClearedIOOverrides(expiredIds, 'Override expired');
+    }
+    return changed;
+  }
+
+  _defaultAutoValueForOutput(io) {
+    const type = this._typeName(io);
+    if (new Set(['AO', 'DIMMER', 'ANALOG', 'ANALOGOUT', 'ANALOG_OUTPUT', 'ANALOG_OUT']).has(type)) return '0';
+    return 'OFF';
+  }
+
+  _hasUnpausedControllerForIO(ioId) {
+    const id = Number(ioId);
+    for (const inst of this._getInstances.all()) {
+      if (this.isPaused(inst.id)) continue;
+      const mappings = this._getMappings.all(inst.id) || [];
+      if (mappings.some(m => Number(m.io_id) === id)) return true;
+    }
+    return false;
+  }
+
+  // Clears an output override and immediately restores the AUTO target:
+  // - controlled outputs are re-evaluated (schedule/time/sensor logic drives ON or OFF)
+  // - unowned outputs fall back to the safe default (OFF / 0)
+  _restoreClearedIOOverrides(ioIds, reason = 'Override cleared') {
+    const ids = Array.from(new Set((ioIds || []).map(Number).filter(Number.isFinite)));
+    if (!ids.length) return;
+
+    const controlledOutputIds = [];
+    const unownedOutputs = [];
+
+    for (const ioId of ids) {
+      const io = this._getIOById.get(ioId);
+      if (!io) continue;
+      if (!this.isOutputIO(io)) continue;
+      const sentKey = `${io.device_id}:${io.key}`;
+      this._lastSentState.delete(sentKey);
+      if (this._hasUnpausedControllerForIO(ioId)) controlledOutputIds.push(ioId);
+      else unownedOutputs.push(io);
+    }
+
+    if (!this._forceRestoreIOs) this._forceRestoreIOs = new Set();
+    const addedForce = [];
+    for (const ioId of controlledOutputIds) {
+      if (!this._forceRestoreIOs.has(ioId)) {
+        this._forceRestoreIOs.add(ioId);
+        addedForce.push(ioId);
+      }
+    }
+    try {
       this._getInstances.all().forEach(inst => {
         if (!this.isPaused(inst.id)) this.evaluate(inst);
       });
+    } finally {
+      for (const ioId of addedForce) this._forceRestoreIOs.delete(ioId);
     }
-    return changed;
+
+    for (const io of unownedOutputs) {
+      try {
+        this.sendIOCommand(io, this._defaultAutoValueForOutput(io), {
+          reason: `${reason} (AUTO default)`,
+          force: true,
+          allowWhenForced: true,
+          skipLog: true,
+        });
+      } catch (e) {
+        console.error(`[ENGINE] restore AUTO default failed for ${io.device_id}/${io.key}:`, e.message);
+      }
+    }
   }
 
   isInstanceDryRun(instance_id) {
@@ -594,9 +660,11 @@ class AutomationEngine {
     const sentKey = `${io.device_id}:${io.key}`;
     const lastSent = this._lastSentState.get(sentKey);
     const now = Date.now();
+    const forceRestore = !!(this._forceRestoreIOs && this._forceRestoreIOs.has(Number(io.id)));
+    const force = meta.force === true || forceRestore;
 
     // Skip if same value sent within last 5 seconds (flip-flop prevention)
-    if (!meta.force && lastSent && lastSent.value === normalized && (now - lastSent.ts) < 5000) {
+    if (!force && lastSent && lastSent.value === normalized && (now - lastSent.ts) < 5000) {
       return { ok: true, value: normalized, skipped: true, reason: 'recently_sent' };
     }
 
@@ -607,6 +675,7 @@ class AutomationEngine {
       reason,
       siteId: instance.site_id,
       fromSendCommand: true,
+      force,
     });
 
     if (!result.ok) {
@@ -856,9 +925,7 @@ class AutomationEngine {
     if (!active) {
       this.ioOverrides.delete(ioId);
       try { this._deleteIORuntimeOverride.run(ioId); } catch (_) {}
-      this._getInstances.all().forEach(inst => {
-        if (!this.isPaused(inst.id)) this.evaluate(inst);
-      });
+      this._restoreClearedIOOverrides([ioId], 'Override cleared');
       return { active: false, cleared: true };
     }
 
