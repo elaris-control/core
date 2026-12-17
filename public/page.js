@@ -817,6 +817,7 @@ async function renderInstance(inst){
     else if(inst.module_id==='water_manager')content=await renderWaterManager(inst);
     else if(inst.module_id==='load_shifter')content=await renderLoadShifter(inst);
     else if(inst.module_id==='presence_simulator')content=await renderPresenceSimulator(inst);
+    else if(inst.module_id==='energy' && typeof window.renderEnergyModule==='function')content=await window.renderEnergyModule(inst);
     else if(inst.module_id==='energy')content=await renderEnergy(inst);
     else if(inst.module_id==='custom' && typeof window.renderCustomModule==='function')content=await window.renderCustomModule(inst);
     else if(inst.module_id==='hydronic_manager' && typeof window.renderHydronicManagerModule==='function')content=await window.renderHydronicManagerModule(inst);
