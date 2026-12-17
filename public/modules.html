@@ -23,9 +23,48 @@
 
 /* Category tabs */
 .cat-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
-.cat-tab{padding:6px 14px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--muted2);font-size:12px;font-weight:700;cursor:pointer;transition:all .15s}
+.cat-tab{padding:6px 14px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--muted2);font-size:12px;font-weight:700;cursor:pointer;transition:all .15s;font-family:'Outfit',sans-serif}
 .cat-tab:hover{background:rgba(255,255,255,.08)}
 .cat-tab.active{background:rgba(29,140,255,.15);border-color:rgba(29,140,255,.4);color:var(--blue)}
+
+/* Modules page tabs and category layout */
+.mod-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.mod-tab{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--muted2);font-size:13px;font-weight:800;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .15s}
+.mod-tab:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.mod-tab.active{background:rgba(29,140,255,.16);border-color:rgba(29,140,255,.45);color:var(--blue)}
+.mod-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.08);font-size:11px;font-weight:800}
+.mod-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.mod-toolbar .section-title{margin:0;padding:0;border:0}
+.mod-search{max-width:320px;flex:1;min-width:200px;margin-left:auto}
+.active-group{margin:0 0 18px;border:1px solid var(--line);border-radius:var(--radius);background:rgba(255,255,255,.015);overflow:hidden}
+.active-group-head{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted2);background:rgba(255,255,255,.02)}
+.active-group-head::-webkit-details-marker{display:none}
+.active-group-head::before{content:"\25BE";font-size:10px;margin-right:2px;color:var(--muted);transition:transform .15s}
+.active-group:not([open]) .active-group-head::before{transform:rotate(-90deg)}
+.active-group-title{display:inline-flex;align-items:center;gap:8px;flex:1;min-width:0;color:var(--text)}
+.active-group-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:11px;letter-spacing:0;color:var(--muted2)}
+.active-group .inst-grid{padding:14px;margin:0}
+.catalog-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
+.cat-rail{position:sticky;top:12px;display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:var(--radius);background:rgba(255,255,255,.02)}
+.cat-rail .cat-tab{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border-radius:10px;padding:8px 10px}
+.cat-rail .cat-tab.active{background:rgba(29,140,255,.16);border-color:rgba(29,140,255,.4);color:var(--blue)}
+.cat-tab-label{display:inline-flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat-tab-count{font-size:10px;font-weight:800;color:var(--muted);background:rgba(255,255,255,.05);border-radius:999px;padding:2px 7px}
+.catalog-main{min-width:0}
+.catalog-search-row{margin-bottom:14px}
+.catalog-search-row .sp-input{width:100%;max-width:360px}
+.def-cat-section{margin-bottom:24px}
+.def-cat-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:0 0 10px}
+.def-cat-title{font-size:14px;font-weight:900;color:var(--text)}
+.def-cat-sub{font-size:11px;color:var(--muted2);margin-top:2px}
+.def-cat-count{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:11px;font-weight:800;color:var(--muted2)}
+.def-cat-section .def-grid{margin-bottom:0}
+@media(max-width:760px){
+  .catalog-layout{grid-template-columns:1fr}
+  .cat-rail{position:static;flex-direction:row;overflow-x:auto;padding:8px;gap:6px}
+  .cat-rail .cat-tab{width:auto;flex:0 0 auto;border-radius:999px}
+  .mod-search{max-width:none;width:100%;margin-left:0}
+}
 
 /* Module definition cards */
 .def-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:32px}
@@ -117,11 +156,18 @@
 .sp-log-count{font-size:10px;color:var(--muted);font-weight:700;text-transform:none;letter-spacing:0}
 
 /* Wizard */
-.wizard{display:none}
-.wizard.show{display:block}
-.wizard-card{background:var(--card);border:1px solid var(--line2);border-radius:var(--radius);padding:24px;margin-bottom:20px}
+.wizard{display:none;position:fixed;inset:0;z-index:130;background:rgba(4,7,14,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);justify-content:flex-end;align-items:stretch}
+.wizard.show{display:flex;animation:wizardFadeIn .18s ease}
+@keyframes wizardFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes wizardSlideIn{from{transform:translateX(28px);opacity:.7}to{transform:translateX(0);opacity:1}}
+.wizard-card{background:var(--card);border-left:1px solid var(--line2);border-radius:0;padding:22px 24px 28px;margin:0;width:min(760px,100vw);height:100vh;max-height:100vh;overflow-y:auto;overflow-x:hidden;box-shadow:-24px 0 60px rgba(0,0,0,.45);animation:wizardSlideIn .2s ease}
+.wizard-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
 .wizard-title{font-size:16px;font-weight:800;margin-bottom:4px}
-.wizard-sub{font-size:13px;color:var(--muted2);margin-bottom:18px}
+.wizard-sub{font-size:13px;color:var(--muted2);margin-bottom:0}
+.wizard-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);position:sticky;bottom:-28px;background:var(--card)}
+body.wizard-open{overflow:hidden}
+@media(max-width:640px){.wizard-card{width:100vw;padding:16px 16px 22px}.wizard-actions{bottom:-22px}}
+@media (prefers-reduced-motion: reduce){.wizard.show,.wizard-card{animation:none}}
 .input-row{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .input-row:first-of-type{border-top:none}
 .input-label{font-weight:700;font-size:13px}
@@ -233,26 +279,49 @@ option{background:#0d1221;color:var(--text)}
     </div>
   </div>
 
-  <!-- Active instances -->
-  <div class="section-title">Active Modules <span id="instCount" style="color:var(--muted);font-weight:600"></span></div>
-  <div id="instGrid" class="inst-grid" style="margin-bottom:32px">
+  <div class="mod-tabs" id="modTabs">
+    <button type="button" class="mod-tab active" data-tab="active" onclick="switchModulesTab('active')">
+      Active Modules <span class="mod-tab-count" id="activeTabCount"></span>
+    </button>
+    <button type="button" class="mod-tab" data-tab="add" onclick="switchModulesTab('add')">
+      + Add Module
+    </button>
+  </div>
+
+  <div class="mod-panel" id="panelActive">
+    <div class="mod-toolbar">
+      <div class="section-title">Active Modules <span id="instCount" style="color:var(--muted);font-weight:600"></span></div>
+      <input class="sp-input mod-search" id="instSearchInput" placeholder="Search active modules..." oninput="renderInstances()">
+    </div>
+    <div id="instGrid" style="margin-bottom:32px">
     <div class="empty-state"><div class="empty-icon">📦</div><div class="empty-text">No modules added yet.</div></div>
   </div>
 
-  <!-- Add module -->
-  <div class="section-title">Add Module</div>
+  </div>
 
-  <!-- Category filter tabs -->
-  <div class="cat-tabs" id="catTabs"></div>
-
-  <!-- Module cards -->
-  <div class="def-grid" id="defGrid"></div>
+  <div class="mod-panel" id="panelAdd" style="display:none">
+    <div class="section-title">Add Module</div>
+    <div class="catalog-layout">
+      <aside class="cat-rail" id="catTabs"></aside>
+      <div class="catalog-main">
+        <div class="catalog-search-row">
+          <input class="sp-input" id="defSearchInput" placeholder="Search modules..." oninput="renderDefs()">
+        </div>
+        <div id="defGrid"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- Wizard -->
-  <div class="wizard" id="wizard">
+  <div class="wizard" id="wizard" role="dialog" aria-modal="true" aria-labelledby="wizardTitle" onclick="if(event.target===this) cancelWizard()">
     <div class="wizard-card">
-      <div id="wizardTitle" class="wizard-title"></div>
-      <div id="wizardSub"   class="wizard-sub"></div>
+      <div class="wizard-head">
+        <div style="min-width:0">
+          <div id="wizardTitle" class="wizard-title"></div>
+          <div id="wizardSub"   class="wizard-sub"></div>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="cancelWizard()" aria-label="Close wizard">&#10005;</button>
+      </div>
 
       <div style="margin-bottom:16px">
         <label class="section-title" style="display:block;margin-bottom:8px">Instance Name</label>
@@ -271,7 +340,7 @@ option{background:#0d1221;color:var(--text)}
       </div>
       <div id="wizardInputs"></div>
 
-      <div style="display:flex;gap:10px;margin-top:18px;justify-content:flex-end">
+      <div class="wizard-actions">
         <button class="btn" onclick="cancelWizard()">Cancel</button>
         <button class="btn btn-primary" id="wizardSaveBtn" onclick="saveModule()">💾 Save Module</button>
       </div>
@@ -283,7 +352,7 @@ option{background:#0d1221;color:var(--text)}
 
 <script src="/site-context.js?v=1"></script>
 <script src="/role-ui.js?v=2"></script>
-<script src="/modules.shared.js?v=2"></script>
+<script src="/modules.shared.js?v=3"></script>
 <script src="/js/modules/registry.js?v=1"></script>
 <script src="/js/modules/commissioning.js?v=2"></script>
 <script src="/js/modules/mod_thermostat.js?v=2"></script>
@@ -313,7 +382,7 @@ option{background:#0d1221;color:var(--text)}
 <script src="/js/modules/mod_dimming_lighting.js?v=1"></script>
 <script src="/js/modules/rules.js?v=1"></script>
 <script src="/js/modules/scenarios.js?v=1"></script>
-<script src="/js/modules/wizard.js?v=2"></script>
+<script src="/js/modules/wizard.js?v=4"></script>
 <script>
 // Override window.toast to use the toastWrap system on this page
 window.toast = function(msg, okOrMs) {

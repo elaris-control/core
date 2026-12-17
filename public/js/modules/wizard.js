@@ -6,7 +6,7 @@
 let defs = [], instances = [], siteIO = [], siteId = null, selectedDef = null, suggestions = {};
 let mapIOQuery = "", mapZoneFilter = "";
 let ruleIOQuery = "", ruleZoneFilter = "";
-let activeCat = "all", editingId = null;
+let activeCat = "all", activeTab = "active", editingId = null;
 let ruleTestValues = {}, ruleTestClock = "", ruleTestWeekday = "", ruleLiveValues = {}, ruleLastTestContext = null;
 let thermostatVisibleZones = 1;
 let dynSlots = [];
@@ -382,8 +382,27 @@ function onWizardMapChanged() {
 }
 
 // ── Wizard actions ────────────────────────────────────────────────────────
+function showWizardDrawer() {
+  const w = document.getElementById("wizard");
+  if (!w) return;
+  w.classList.add("show");
+  document.body.classList.add("wizard-open");
+  const card = w.querySelector(".wizard-card");
+  if (card) card.scrollTop = 0;
+  setTimeout(() => {
+    const nameEl = document.getElementById("wizardName");
+    if (nameEl) { try { nameEl.focus(); nameEl.select?.(); } catch (e) {} }
+  }, 60);
+}
+
+function hideWizardDrawer() {
+  const w = document.getElementById("wizard");
+  if (w) w.classList.remove("show");
+  document.body.classList.remove("wizard-open");
+}
+
 function cancelWizard() {
-  document.getElementById("wizard").classList.remove("show");
+  hideWizardDrawer();
   document.querySelectorAll(".def-card").forEach(c => c.classList.remove("selected"));
   selectedDef = null; editingId = null;
 }
@@ -420,9 +439,7 @@ async function selectDef(defId) {
   document.getElementById("wizardSaveBtn").setAttribute("onclick", "saveModule()");
   renderWizardInputs();
 
-  const w = document.getElementById("wizard");
-  w.classList.add("show");
-  w.scrollIntoView({ behavior: "smooth", block: "start" });
+  showWizardDrawer();
 }
 
 async function saveModule(existingId = null) {
@@ -460,6 +477,7 @@ async function saveModule(existingId = null) {
     }
     cancelWizard();
     await loadInstances();
+    if (typeof switchModulesTab === 'function') switchModulesTab('active');
   } catch (e) { toast("Error: " + e.message, false); }
 }
 
@@ -497,9 +515,7 @@ async function editInstance(id) {
   document.querySelectorAll(".def-card").forEach(c => c.classList.remove("selected"));
   renderWizardInputs(curMap);
 
-  const w = document.getElementById("wizard");
-  w.classList.add("show");
-  w.scrollIntoView({ behavior: "smooth", block: "start" });
+  showWizardDrawer();
 }
 
 async function deleteInstance(id, name) {
@@ -631,25 +647,13 @@ function renderMapItem(label, value, key, opts = {}) {
   </div>`;
 }
 
-function renderInstances() {
-  const grid = document.getElementById("instGrid");
-  const count = document.getElementById("instCount");
-  count.textContent = instances.length ? `(${instances.length})` : "";
-
-  if (!instances.length) {
-    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">\uD83D\uDCE6</div><div class="empty-text">No modules added yet.</div></div>`;
-    return;
-  }
-
-  grid.innerHTML = instances.map(inst => {
-    const def = inst.definition;
-    const color = def?.color || "var(--blue)";
-    const maps = inst.mappings || [];
-    const hasAuto = !!(ModuleRegistry[inst.module_id]?.hasAuto);
-
-    const mapRows = renderInstanceMapRows(inst, def, maps);
-
-    return `
+function renderInstanceCard(inst) {
+  const def = inst.definition || (defs || []).find(d => d.id === inst.module_id);
+  const color = def?.color || "var(--blue)";
+  const maps = inst.mappings || [];
+  const hasAuto = !!(ModuleRegistry[inst.module_id]?.hasAuto);
+  const mapRows = renderInstanceMapRows(inst, def, maps);
+  return `
     <div class="inst-card" style="--card-accent:${color}">
       <div class="inst-header">
         <div class="inst-icon-name">
@@ -670,9 +674,61 @@ function renderInstances() {
       <div id="sp_${inst.id}"><div style="color:var(--muted);font-size:11px;padding:6px 0">Loading\u2026</div></div>
       <div id="log_${inst.id}"></div>
     </div>`;
+}
+
+function renderInstances() {
+  const grid = document.getElementById("instGrid");
+  const count = document.getElementById("instCount");
+  const tabCount = document.getElementById("activeTabCount");
+  if (count) count.textContent = instances.length ? `(${instances.length})` : "";
+  if (tabCount) tabCount.textContent = instances.length ? String(instances.length) : "";
+
+  if (!instances.length) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">\uD83D\uDCE6</div><div class="empty-text">No active modules yet.</div><button class="btn btn-primary" style="margin-top:14px" onclick="switchModulesTab('add')">+ Add your first module</button></div>`;
+    return;
+  }
+
+  const q = String(document.getElementById("instSearchInput")?.value || "").trim().toLowerCase();
+  const filtered = !q ? instances : instances.filter(inst => {
+    const def = inst.definition || {};
+    return [inst.name, inst.module_id, def.name, def.category].some(v => String(v || "").toLowerCase().includes(q));
+  });
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">\uD83D\uDD0D</div><div class="empty-text">No active modules match this search.</div></div>`;
+    return;
+  }
+
+  const catList = typeof orderedModuleCategories === 'function' ? orderedModuleCategories() : [];
+  const categoryOf = (inst) => {
+    const def = inst.definition || (defs || []).find(d => d.id === inst.module_id);
+    return String(def?.category || 'other');
+  };
+  const seen = new Set();
+  const groups = [];
+  const pushGroup = (catId) => {
+    if (seen.has(catId)) return;
+    const items = filtered.filter(inst => categoryOf(inst) === catId);
+    if (!items.length) return;
+    seen.add(catId);
+    const meta = typeof moduleCategoryMeta === 'function' ? moduleCategoryMeta(catId) : { id: catId, label: catId, icon: '' };
+    groups.push({ cat: meta, items });
+  };
+  catList.forEach(c => pushGroup(String(c.id)));
+  filtered.forEach(inst => pushGroup(categoryOf(inst)));
+
+  grid.innerHTML = groups.map(({ cat, items }) => {
+    const safeLabel = escapeHTML(cat.label || cat.name || cat.id || 'Other');
+    const safeIcon = cat.icon ? escapeHTML(cat.icon) + ' ' : '';
+    return `<details class="active-group" open data-category="${escapeHTML(cat.id || 'other')}">
+      <summary class="active-group-head">
+        <span class="active-group-title">${safeIcon}${safeLabel}</span>
+        <span class="active-group-count">${items.length}</span>
+      </summary>
+      <div class="inst-grid">${items.map(renderInstanceCard).join("")}</div>
+    </details>`;
   }).join("");
 
-  instances.forEach(inst => enrichCard(inst));
+  filtered.forEach(inst => enrichCard(inst));
 }
 
 async function enrichCard(inst) {
@@ -867,8 +923,19 @@ async function toggleModuleTestMode(instId, currentValue) {
 }
 
 // ── Boot ──────────────────────────────────────────────────────────────────
+function bindModulesWizardKeys() {
+  if (window._elarisWizardKeysBound) return;
+  window._elarisWizardKeysBound = true;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const w = document.getElementById("wizard");
+    if (w && w.classList.contains("show")) { e.preventDefault(); cancelWizard(); }
+  });
+}
+
 async function initModulesPage() {
   try {
+    bindModulesWizardKeys();
     const me = await api("/me");
     if (!me.ok || !me.user) { window.location.href = "/login.html"; return; }
 
@@ -896,6 +963,16 @@ async function initModulesPage() {
     renderDefs();
     await loadInstances();
 
+    try {
+      const qs = new URLSearchParams(location.search || '');
+      const catParam = qs.get('cat');
+      if (catParam && orderedModuleCategories().some(c => c.id === catParam)) activeCat = catParam;
+      let tabParam = qs.get('tab');
+      if (tabParam !== 'active' && tabParam !== 'add') tabParam = instances.length ? 'active' : 'add';
+      switchModulesTab(tabParam);
+    } catch (e) {
+      switchModulesTab(instances.length ? 'active' : 'add');
+    }
   } catch (e) {
     if (e.message.includes("401") || e.message.includes("not_auth")) {
       window.location.href = "/login.html";
