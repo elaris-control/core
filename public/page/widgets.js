@@ -200,6 +200,185 @@
   };
 
   // ── Exports ─────────────────────────────────────────────────────────
+  // -- SVG dials / rings -------------------------------------------------------
+  function clampPercent(value){
+    var n = Number(value);
+    if (!isFinite(n)) return 0;
+    return Math.max(0, Math.min(100, n));
+  }
+
+  function dialSvg(opts){
+    opts = opts || {};
+    var size = Number(opts.size) || 120;
+    var stroke = Number(opts.stroke) || 10;
+    var r = Math.max(1, (size - stroke) / 2 - 2);
+    var c = 2 * Math.PI * r;
+    var pct = clampPercent(opts.percent);
+    var dash = (pct / 100) * c;
+    var color = opts.color || 'var(--blue)';
+    var track = opts.track || 'rgba(255,255,255,.09)';
+    var center = opts.center || '';
+    var active = !!opts.active;
+    var style = 'width:' + size + 'px;height:' + size + 'px;';
+    if (opts.glow) style += '--dial-glow:' + esc(color) + ';';
+    var mid = size / 2;
+    return '<div class="ui-dial' + (active ? ' active' : '') + '" style="' + style + '">'
+      + '<svg viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '" aria-hidden="true">'
+      + '<circle cx="' + mid + '" cy="' + mid + '" r="' + r.toFixed(2) + '" fill="none" stroke="' + esc(track) + '" stroke-width="' + stroke + '"/>'
+      + '<circle class="ui-dial-ring" cx="' + mid + '" cy="' + mid + '" r="' + r.toFixed(2) + '" fill="none" stroke="' + esc(color) + '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + dash.toFixed(2) + ' ' + c.toFixed(2) + '" transform="rotate(-90 ' + mid + ' ' + mid + ')"/>'
+      + '</svg>'
+      + '<div class="ui-dial-center">' + center + '</div>'
+      + '</div>';
+  }
+
+  function thermoDial(opts){
+    opts = opts || {};
+    var mode = String(opts.mode || 'heating').toLowerCase();
+    var color = mode === 'cooling' ? '#1d8cff' : mode === 'off' ? 'var(--muted2)' : '#f5c842';
+    var min = Number.isFinite(Number(opts.min)) ? Number(opts.min) : 5;
+    var max = Number.isFinite(Number(opts.max)) ? Number(opts.max) : 35;
+    var sp = Number(opts.setpoint);
+    if (!Number.isFinite(sp)) sp = 21;
+    var hasTemp = opts.temp !== null && opts.temp !== undefined && String(opts.temp).trim() !== '' && Number.isFinite(Number(opts.temp));
+    var temp = hasTemp ? Number(opts.temp) : null;
+    var pct = clampPercent(((sp - min) / Math.max(1, max - min)) * 100);
+    var big = temp !== null ? temp.toFixed(1) : (opts.outputOn ? 'ON' : 'OFF');
+    var unit = temp !== null ? '<span class="ui-dial-unit">\u00b0</span>' : '';
+    var sub = opts.sub || (opts.setpoint === null || opts.setpoint === undefined ? '' : ('SET ' + sp.toFixed(1) + '\u00b0'));
+    var center = '<div class="ui-dial-big">' + esc(big) + unit + '</div>'
+      + (sub ? '<div class="ui-dial-sub">' + esc(sub) + '</div>' : '');
+    return dialSvg({
+      size: opts.size || 132,
+      stroke: opts.stroke || 11,
+      percent: pct,
+      color: color,
+      center: center,
+      active: !!opts.outputOn,
+      glow: true,
+    });
+  }
+
+  function dialRing(opts){
+    opts = opts || {};
+    var value = Math.round(clampPercent(opts.value));
+    var color = opts.color || (value > 0 ? '#f5c842' : 'var(--muted2)');
+    var center = '<div class="ui-dial-big">' + value + '<span class="ui-dial-unit">%</span></div>'
+      + '<div class="ui-dial-sub">' + esc(opts.label || (value > 0 ? 'OUTPUT' : 'OFF')) + '</div>';
+    return dialSvg({
+      size: opts.size || 96,
+      stroke: opts.stroke || 9,
+      percent: value,
+      color: color,
+      center: center,
+      active: value > 0,
+      glow: true,
+    });
+  }
+
+  // -- Sparkline / Energy flow -------------------------------------------------
+  function formatFlowWatts(value){
+    var n = Number(value);
+    if (!Number.isFinite(n)) return '--';
+    if (Math.abs(n) >= 1000) return (n / 1000).toFixed(1) + ' kW';
+    return Math.round(n) + ' W';
+  }
+
+  function sparkline(values, opts){
+    opts = opts || {};
+    var raw = Array.isArray(values) ? values : [];
+    var parsed = raw.map(function (item) {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        var v = Number(item.v != null ? item.v : item.value);
+        var ts = Number(item.ts);
+        return { v: v, ts: Number.isFinite(ts) ? ts : null };
+      }
+      return { v: Number(item), ts: null };
+    }).filter(function (p) { return Number.isFinite(p.v); });
+    if (parsed.length < 2) return '';
+
+    var width = Number(opts.width) || 320;
+    var height = Number(opts.height) || 52;
+    var pad = 4;
+    var minV = Math.min.apply(null, parsed.map(function (p) { return p.v; }));
+    var maxV = Math.max.apply(null, parsed.map(function (p) { return p.v; }));
+    var range = (maxV - minV) || 1;
+    var haveTs = parsed.every(function (p) { return Number.isFinite(p.ts); });
+    var minTs = haveTs ? Math.min.apply(null, parsed.map(function (p) { return p.ts; })) : 0;
+    var maxTs = haveTs ? Math.max.apply(null, parsed.map(function (p) { return p.ts; })) : 0;
+    var coords = parsed.map(function (p, i) {
+      var x = haveTs && maxTs > minTs
+        ? pad + ((p.ts - minTs) / (maxTs - minTs)) * (width - 2 * pad)
+        : pad + (i / (parsed.length - 1)) * (width - 2 * pad);
+      var y = height - pad - ((p.v - minV) / range) * (height - 2 * pad);
+      return [x, y];
+    });
+    var line = coords.map(function (c) { return c[0].toFixed(1) + ',' + c[1].toFixed(1); }).join(' ');
+    var baseline = height - pad;
+    var area = pad + ',' + baseline + ' ' + line + ' ' + (width - pad) + ',' + baseline;
+    var color = opts.color || 'var(--blue)';
+    var fill = opts.fill || 'rgba(29,140,255,.12)';
+    var last = coords[coords.length - 1];
+    return '<svg class="ui-spark" viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" aria-hidden="true" style="display:block;width:100%;height:' + height + 'px">'
+      + '<polygon points="' + area + '" fill="' + esc(fill) + '" stroke="none"/>'
+      + '<polyline points="' + line + '" fill="none" stroke="' + esc(color) + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
+      + '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3" fill="' + esc(color) + '"/>'
+      + '</svg>';
+  }
+
+  function energyFlow(opts){
+    opts = opts || {};
+    function power(v) {
+      if (v === null || v === undefined || String(v).trim() === '') return null;
+      var n = Number(v);
+      return Number.isFinite(n) ? Math.max(0, n) : null;
+    }
+    var importW = power(opts.importW);
+    var exportW = power(opts.exportW);
+    var homeW = power(opts.homeW);
+    if (homeW === null && (importW !== null || exportW !== null)) homeW = (importW || 0) + (exportW || 0);
+    var hasSolar = opts.hasSolar === true || (exportW !== null && exportW > 0) || opts.showSolar === true;
+
+    var W = 360;
+    var H = 156;
+    var gridColor = importW > 0 ? '#f59e0b' : 'var(--muted2)';
+    var solarColor = exportW > 0 ? '#22d97a' : 'var(--muted2)';
+    var homeColor = (homeW || 0) > 0 ? '#38bdf8' : 'var(--muted2)';
+    var gridY = hasSolar ? 44 : 78;
+    var solarY = 112;
+    var homeY = 78;
+    var gridX = 62;
+    var solarX = 62;
+    var homeX = 296;
+
+    function node(x, y, color, value, label) {
+      return '<g class="ef-node">'
+        + '<circle cx="' + x + '" cy="' + y + '" r="25" fill="rgba(255,255,255,.04)" stroke="' + esc(color) + '" stroke-opacity=".45" stroke-width="1.5"/>'
+        + '<text x="' + x + '" y="' + (y + 4) + '" text-anchor="middle" font-size="11" font-weight="800" fill="' + esc(color) + '">' + esc(formatFlowWatts(value)) + '</text>'
+        + '<text x="' + x + '" y="' + (y + 43) + '" text-anchor="middle" font-size="9" font-weight="800" letter-spacing=".8" fill="var(--muted2)">' + esc(label) + '</text>'
+        + '</g>';
+    }
+
+    function flowPath(d, color, active) {
+      return '<path d="' + d + '" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="2" stroke-linecap="round"/>'
+        + '<path class="ef-flow' + (active ? ' active' : '') + '" d="' + d + '" fill="none" stroke="' + esc(color) + '" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="7 9"/>';
+    }
+
+    var svg = '<svg class="ef-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Energy flow">';
+    if (hasSolar) {
+      svg += flowPath('M 89 44 Q 188 44 270 68', gridColor, importW !== null && importW > 0);
+      svg += flowPath('M 89 112 Q 188 112 270 88', solarColor, exportW !== null && exportW > 0);
+      svg += node(gridX, gridY, gridColor, importW, 'GRID');
+      svg += node(solarX, solarY, solarColor, exportW, 'SOLAR');
+      svg += node(homeX, homeY, homeColor, homeW, 'HOME');
+    } else {
+      svg += flowPath('M 89 78 L 270 78', gridColor, importW !== null && importW > 0);
+      svg += node(gridX, gridY, gridColor, importW, 'GRID');
+      svg += node(homeX, homeY, homeColor, homeW, 'HOME');
+    }
+    svg += '</svg>';
+    return '<div class="energy-flow">' + svg + '</div>';
+  }
+
   window.W = {
     esc: escHtml,
     cardHeader: cardHeader,
@@ -213,6 +392,11 @@
     setpointControl: setpointControl,
     infoCard: infoCard,
     detailRow: detailRow,
+    dialSvg: dialSvg,
+    thermoDial: thermoDial,
+    dialRing: dialRing,
+    sparkline: sparkline,
+    energyFlow: energyFlow,
   };
 
 })();

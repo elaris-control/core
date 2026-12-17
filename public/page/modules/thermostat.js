@@ -72,6 +72,18 @@
     h += '</div>';
     h += '</div>';
 
+    // Dial gauge
+    if(window.W && typeof W.thermoDial === 'function'){
+      if(inst.module_id === 'call_thermostat'){
+        var callNow = vals.zone_1_call;
+        var callDemandNow = callNow==='ON'||callNow==='1'||callNow==='true';
+        h += '<div class="thermo-dial-row">' + W.thermoDial({ temp:null, setpoint:null, mode:mode, outputOn:callDemandNow, sub:'CALL', size:112 }) + '</div>';
+      } else {
+        var dialTemp = (vals.temp_room != null && String(vals.temp_room).trim() !== '' && isFinite(parseFloat(vals.temp_room))) ? parseFloat(vals.temp_room) : null;
+        h += '<div class="thermo-dial-row">' + W.thermoDial({ temp:dialTemp, setpoint:setpoint, mode:mode, outputOn:outputOn }) + '</div>';
+      }
+    }
+
     // ═══ 2. MODE PILLS ROW — EXACT same structure as lighting ═══
     h += '<div style="display:flex;gap:6px;flex-wrap:wrap">';
 

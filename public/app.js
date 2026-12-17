@@ -545,10 +545,20 @@ function buildFeaturedPageCard(page, liveModel){
   const tone=(liveModel&&liveModel.tone) || 'neutral';
   const typeBadge=renderTrendBadge(typeLabel, tone);
   const alertBadge=liveModel&&liveModel.alertCount ? renderTrendBadge(liveModel.alertCount+' alert'+(liveModel.alertCount!==1?'s':''), 'warn') : '';
+  if(!ids.length){
+    return '<a class="hero-page-card is-empty" href="/page.html?id='+page.id+'" style="--hero-accent:'+accent+'">'+
+      '<div class="hero-page-top">'+
+        '<div style="display:flex;align-items:center;gap:12px;min-width:0"><div class="hero-page-icon">'+escapeHTML(page.icon||'\ud83d\udcc4')+'</div><div style="min-width:0"><div class="hero-page-title">'+escapeHTML(page.name)+'</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">'+typeBadge+'</div></div></div>'+
+        '<div style="color:var(--muted)">&rsaquo;</div>'+
+      '</div>'+
+      '<div class="hero-page-summary">'+escapeHTML(summary)+'</div>'+
+      '<div class="hero-page-foot"><div class="hero-page-meta"><span>Empty page</span><span>'+escapeHTML(typeLabel)+'</span></div></div>'+
+    '</a>';
+  }
   const metricValue=liveModel&&liveModel.metrics&&liveModel.metrics.length ? liveModel.metrics[0] : ids.length;
   const metricText=Number.isFinite(metricValue) ? (metricValue>999 ? Math.round(metricValue).toString() : metricValue.toFixed(metricValue<10?1:0)) : String(ids.length);
   const metricLabel=liveModel&&liveModel.metricLabel ? liveModel.metricLabel : 'Modules';
-  let sparkValues=(liveModel&&Array.isArray(liveModel.sparkline)&&liveModel.sparkline.length>=2) ? liveModel.sparkline.slice(-24) : (liveModel&&liveModel.metrics&&liveModel.metrics.length>1 ? liveModel.metrics.slice(-24) : []);
+  let sparkValues=(liveModel&&Array.isArray(liveModel.sparkline)&&liveModel.sparkline.length>=2) ? liveModel.sparkline.slice(-24) : [];
   while(sparkValues.length>=2 && sparkValues.length<6) sparkValues.push(sparkValues[sparkValues.length-1]);
   const spark=sparkValues.length>=2 ? renderMiniSparkline(sparkValues, accent) : '';
   const meter=renderStatusMeter(metricValue, Math.max(1, ...(liveModel&&liveModel.metrics&&liveModel.metrics.length?liveModel.metrics:[metricValue,1])), accent);
@@ -576,6 +586,20 @@ function buildPageCard(page, liveModel){
   const tones={area:'good',system:'info',custom:'neutral'};
   const typeBadge=renderTrendBadge(typeLabel, liveModel&&liveModel.tone ? liveModel.tone : (tones[page.page_type]||'neutral'));
   const alertBadge=liveModel&&liveModel.alertCount ? renderTrendBadge(liveModel.alertCount+' alert'+(liveModel.alertCount!==1?'s':''), 'warn') : '';
+  if(!ids.length){
+    return '<a class="sum-card page-card is-empty" href="/page.html?id='+page.id+'" style="border-left:3px solid '+accent+'66">'+
+      '<span class="sum-icon">'+escapeHTML(page.icon||'\ud83d\udcc4')+'</span>'+
+      '<span class="sum-info">'+
+        '<div class="sum-top">'+
+          '<div class="sum-name">'+escapeHTML(page.name)+'</div>'+
+          '<div class="sum-top-right">'+typeBadge+'</div>'+
+        '</div>'+
+        '<div class="sum-summary">'+escapeHTML(summary)+'</div>'+
+        '<div class="sum-foot"><div class="sum-status" style="font-size:10px;color:var(--muted)">Empty page</div></div>'+
+      '</span>'+
+      '<span style="color:var(--muted);margin-top:2px">&rsaquo;</span>'+
+    '</a>';
+  }
   const healthBar=renderHealthBar([
     {label:'Modules', value:ids.length||1, color:accent},
     {label:'Primary', value:Math.max(1, Math.ceil((instances.length||1)/2)), color:'rgba(255,255,255,.18)'}
@@ -583,11 +607,9 @@ function buildPageCard(page, liveModel){
   const meterValue=liveModel&&liveModel.metrics&&liveModel.metrics.length ? liveModel.metrics[0] : ids.length;
   const meterMax=liveModel&&liveModel.metrics&&liveModel.metrics.length ? Math.max.apply(null, liveModel.metrics.concat([meterValue,1])) : Math.max(4, ids.length);
   const meter=renderStatusMeter(meterValue, meterMax, accent);
-  let sparkValues=(liveModel&&Array.isArray(liveModel.sparkline)&&liveModel.sparkline.length>=2)
-    ? liveModel.sparkline.slice(-24)
-    : (liveModel&&liveModel.metrics&&liveModel.metrics.length>1 ? liveModel.metrics.slice(-24) : instances.map(inst=>String(inst.module_id||'').length + (Number(inst.id)||0)%7).slice(0,6));
-  while(sparkValues.length<6) sparkValues.push((sparkValues[sparkValues.length-1]||2)+1);
-  const spark=renderMiniSparkline(sparkValues, accent);
+  let sparkValues=(liveModel&&Array.isArray(liveModel.sparkline)&&liveModel.sparkline.length>=2) ? liveModel.sparkline.slice(-24) : [];
+  while(sparkValues.length>=2 && sparkValues.length<6) sparkValues.push(sparkValues[sparkValues.length-1]);
+  const spark=sparkValues.length>=2 ? renderMiniSparkline(sparkValues, accent) : '';
   const mainMetric=Number.isFinite(meterValue) ? (meterValue>999 ? Math.round(meterValue).toString() : meterValue.toFixed(meterValue<10?1:0)) : String(ids.length);
   const metricLabel=liveModel&&liveModel.metricLabel ? liveModel.metricLabel : 'Modules';
   const footerAlert=liveModel&&liveModel.alerts&&liveModel.alerts.length ? escapeHTML(liveModel.alerts[0]) : (ids.length+' module'+(ids.length!==1?'s':''));
@@ -737,7 +759,7 @@ function summarizeInstanceLive(inst, live){
     if(solar!=null && boiler!=null) return { text:'Solar dT '+(solar-boiler).toFixed(1)+'°', tone:'info', metric:solar, metricLabel:'Collector temp', badgeLabel:'Solar dT' };
   }
   if(moduleId==='energy'){
-    const power=extractLiveNumber(vals,['power_now','power','grid_power']);
+    const power=extractLiveNumber(vals,['power_now','power','power_w','grid_power']) ?? extractLiveNumber(state,['watts']);
     if(power!=null) return { text:'Energy '+power.toFixed(0)+'W', tone:'info', metric:power, metricLabel:'Power', badgeLabel:'Live draw' };
   }
   if(moduleId==='lighting' || moduleId==='smart_lighting'){
@@ -852,22 +874,28 @@ async function loadPinnedSensors(){
       el.innerHTML='<div style="color:var(--muted);font-size:12px;padding:4px 0">No pinned sensors.<br><a href="/entities.html" style="color:var(--blue)">Pin some \u2192</a></div>';
       return;
     }
-    const TYPE_ICON={relay:'\ud83d\udca1',DI:'\ud83d\udd0c',AO:'\ud83c\udf9a\ufe0f',AI:'\ud83d\udcca'};
+    const TYPE_ICON={relay:'\ud83d\udca1',do:'\ud83d\udca1',di:'\ud83d\udd0c',ao:'\ud83c\udf9a\ufe0f',dimmer:'\ud83c\udf9a\ufe0f',ai:'\ud83d\udcca',sensor:'\ud83d\udcca'};
     let html='';
     ios.forEach(function(io){
-      var icon=TYPE_ICON[io.type]||'\ud83d\udcca';
-      var n=(io.name||io.key||'').toLowerCase();
+      var type=String(io.type||'').toLowerCase();
+      var ioKey=String(io.key||'').toLowerCase();
+      var icon=TYPE_ICON[type]||'\ud83d\udcca';
+      var n=(String(io.name||'')+' '+ioKey).toLowerCase();
       if(n.includes('temp')||n.includes('therm')) icon='\ud83c\udf21\ufe0f';
       else if(n.includes('humid')) icon='\ud83d\udca7';
-      else if(n.includes('solar')||n.includes('sun')) icon='\u2600\ufe0f';
+      else if(n.includes('solar')||n.includes('sun')||n.includes('lux')||n.includes('illum')) icon='\u2600\ufe0f';
       else if(n.includes('power')||n.includes('watt')) icon='\u26a1';
-      var val=io.value!==undefined&&io.value!==null?io.value:'\u2014';
+      var rawVal=io.value!==undefined&&io.value!==null?io.value:'\u2014';
+      var val=rawVal;
       var unit=io.unit?' '+io.unit:'';
-      if(io.type==='relay'){val=(val==='1'||val==='ON'||val==='true'||val===1)?'ON':'OFF';unit='';}
-      html+='<div class="sum-card" style="border-left:3px solid rgba(34,217,122,.3)">';
+      if(type==='relay'||type==='do'){val=(val==='1'||val==='ON'||val==='true'||val===1)?'ON':'OFF';unit='';}
+      else if((type==='ao'||type==='dimmer'||type==='analog_out'||type==='pwm'||ioKey.indexOf('ao_')===0) && !unit && val!=='\u2014' && Number.isFinite(Number(val))) unit='%';
+      var accent = (type==='relay'||type==='do') ? '#f59e0b' : ((type==='ao'||type==='dimmer'||type==='analog_out'||type==='pwm'||ioKey.indexOf('ao_')===0) ? '#f5c842' : '#22d97a');
+      var fullName=io.name||io.key||('IO #'+io.id);
+      html+='<div class="sum-card sensor-card" title="'+escapeHTML(fullName)+'" style="border-left:3px solid '+accent+'88">';
       html+='<span class="sum-icon">'+icon+'</span>';
-      html+='<span class="sum-info"><div class="sum-name">'+escapeHTML(io.name||io.key||'IO #'+io.id)+'</div>';
-      html+='<div class="sum-status" id="pv-'+io.id+'" style="font-family:monospace">'+escapeHTML(val)+escapeHTML(unit)+'</div></span></div>';
+      html+='<span class="sum-info"><div class="sum-name" title="'+escapeHTML(fullName)+'">'+escapeHTML(fullName)+'</div>';
+      html+='<div class="sum-status" id="pv-'+io.id+'">'+escapeHTML(val)+escapeHTML(unit)+'</div></span></div>';
     });
     el.innerHTML=html;
   }catch(e){

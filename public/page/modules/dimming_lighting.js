@@ -82,16 +82,22 @@
       chips.push({ label: 'STEP ' + step + '%', color: 'var(--muted2)', borderColor: 'var(--line)' });
       h += W.chipRow(chips);
 
-      h += '<div style="display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center">';
-      h += '<span style="font-size:11px;color:var(--muted2);font-weight:700">DIM</span>';
-      h += '<input type="range" min="0" max="100" value="' + level + '" style="width:100%;accent-color:#f5c842" oninput="this.nextElementSibling.textContent=this.value+\'%\'" onchange="window._dimmingSetLevel(' + inst.id + ',this.value)">';
-      h += '<span style="font-size:11px;color:var(--muted2);min-width:38px;text-align:right">' + level + '%</span>';
+      h += '<div class="dim-control-row">';
+      if (window.W && typeof W.dialRing === 'function') {
+        h += W.dialRing({ value: level, color: isOn ? '#f5c842' : 'var(--muted2)', label: isOn ? 'OUTPUT' : 'OFF' });
+      }
+      h += '<div class="dim-control-right">';
+      h += '<div class="dim-slider-row">';
+      h += '<input class="dim-slider" type="range" min="0" max="100" value="' + level + '" style="width:100%;accent-color:#f5c842" oninput="var v=this.closest(\'.dim-control-row\').querySelector(\'.dim-live-val\'); if(v) v.textContent=this.value+\'%\';" onchange="window._dimmingSetLevel(' + inst.id + ',this.value)">';
+      h += '<span class="dim-live-val">' + level + '%</span>';
       h += '</div>';
 
       var btnStyle = 'flex:1;padding:9px 14px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text);font-size:12px;font-weight:800;cursor:pointer';
-      h += '<div style="display:flex;gap:8px">';
+      h += '<div class="dim-btn-row">';
       h += '<button onclick="window._dimmingAdjust(' + inst.id + ',\'down\')" style="' + btnStyle + '">\u25bc Down</button>';
       h += '<button onclick="window._dimmingAdjust(' + inst.id + ',\'up\')" style="' + btnStyle + '">\u25b2 Up</button>';
+      h += '</div>';
+      h += '</div>';
       h += '</div>';
 
       h += W.statGrid([

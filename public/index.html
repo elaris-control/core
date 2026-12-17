@@ -49,10 +49,13 @@
       _installPrompt = null;
     };
   </script>
-  <link rel="stylesheet" href="/styles.css?v=22">
+  <link rel="stylesheet" href="/styles.css?v=24">
   <link rel="stylesheet" href="/mobile-nav.css">
 <style>
-.dash-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:20px;overflow-y:auto;overflow-x:hidden;flex:1;}
+.dash-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;padding:20px;overflow-y:auto;overflow-x:hidden;flex:1;}
+#wClock{grid-column:span 3;}
+#wWeatherCard{grid-column:span 3;}
+#wSensors{grid-column:span 6;}
 .dash-full{grid-column:1/-1;}
 #wClockTime{font-size:42px;font-weight:900;font-family:monospace;text-align:center;padding:8px 0 2px;letter-spacing:2px;}
 #wClockDate{font-size:12px;color:var(--muted2);text-align:center;margin-bottom:4px;}
@@ -62,7 +65,7 @@
 .tz-time{font-size:13px;font-weight:700;font-family:monospace;}
 .summary-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;overflow:hidden;}
 .summary-grid>*{min-width:0;overflow:hidden;}
-#wPinnedBody{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));}
+#wPinnedBody{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
 .sum-card{padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.02));cursor:pointer;transition:all .16s ease;display:flex;align-items:center;gap:10px;text-decoration:none;text-align:left;min-width:0;overflow:hidden;box-sizing:border-box;box-shadow:0 10px 26px rgba(0,0,0,.08);}
 .sum-card:hover{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.03));border-color:var(--line2);transform:translateY(-2px);box-shadow:0 16px 34px rgba(0,0,0,.14);}
 .sum-icon{font-size:22px;flex-shrink:0;}
@@ -90,6 +93,16 @@
 .hero-page-kpi-sub{font-size:10px;color:var(--muted);margin-top:5px;text-transform:uppercase;letter-spacing:.09em;}
 .hero-page-foot{position:relative;z-index:1;margin-top:auto;padding-top:2px;}
 .hero-page-meta{margin-top:9px;font-size:11px;color:var(--muted2);display:flex;justify-content:space-between;gap:10px;}
+.hero-page-card.is-empty{min-height:132px;padding:16px 18px;gap:10px;opacity:.94;}
+.hero-page-card.is-empty .hero-page-summary{min-height:0;}
+.hero-page-card.is-empty .hero-page-foot{padding-top:8px;}
+.sum-card.page-card.is-empty{min-height:96px;padding:14px 15px;align-items:center;}
+.sum-card.page-card.is-empty .sum-foot{margin-top:8px;padding-top:0;}
+.sum-card.sensor-card{padding:12px 14px;min-height:86px;border-radius:14px;}
+.sum-card.sensor-card .sum-icon{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:18px;flex-shrink:0;}
+.sum-card.sensor-card .sum-name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:11px;line-height:1.25;max-width:100%;}
+.sum-card.sensor-card .sum-status{font-size:14px;font-weight:800;color:var(--text);margin-top:4px;}
+#featuredPagesHero{align-items:start;}
 @media(max-width:860px){#featuredPagesHero{grid-template-columns:1fr!important;}}
 .ev-row{display:flex;align-items:baseline;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:12px;}
 .ev-time{color:var(--muted);font-family:monospace;flex-shrink:0;font-size:11px;}
@@ -100,7 +113,14 @@
 .ws-badge.offline{background:rgba(255,69,69,.12);border:1px solid rgba(255,69,69,.3);color:var(--bad);}
 .ws-badge.connecting{background:rgba(245,200,0,.10);border:1px solid rgba(245,200,0,.3);color:var(--warn);}
 #offlineBanner{display:none;padding:10px 20px;background:rgba(255,69,69,.12);border-bottom:1px solid rgba(255,69,69,.2);color:var(--bad);font-size:12px;font-weight:700;text-align:center;}
-@media(max-width:980px){.dash-grid{grid-template-columns:1fr;padding:14px;}.dash-full{grid-column:1;}}
+@media(max-width:1500px){
+  #wClock,#wWeatherCard{grid-column:span 6;}
+  #wSensors{grid-column:span 12;}
+}
+@media(max-width:980px){
+  .dash-grid{grid-template-columns:1fr;padding:14px;}
+  #wClock,#wWeatherCard,#wSensors,.dash-full{grid-column:1;}
+}
 @media(max-width:640px){
   .summary-grid{grid-template-columns:repeat(2,1fr);gap:10px;}
   #wPinnedBody{grid-template-columns:repeat(2,1fr)!important;}
@@ -261,11 +281,11 @@
           <div class="tz-cell"><div class="tz-label">Dubai</div><div class="tz-time" data-tz="Asia/Dubai">&mdash;</div></div>
         </div>
       </div>
-      <div class="card" style="--w-accent:#38bdf8">
+      <div class="card" id="wWeatherCard" style="--w-accent:#38bdf8">
         <div class="cardTitle">&#127780;&#65039; Weather</div>
         <div id="weatherContainer"><div style="color:var(--muted);font-size:12px">Loading&hellip;</div></div>
       </div>
-      <div class="card" style="--w-accent:#22d97a">
+      <div class="card" id="wSensors" style="--w-accent:#22d97a">
         <div class="cardTitle" style="display:flex;justify-content:space-between;align-items:center">
           <span>&#128204; Sensors</span>
           <a href="/entities.html" style="font-size:11px;color:var(--blue);text-decoration:none;font-weight:700">Pin &rarr;</a>
@@ -292,7 +312,10 @@
         <div class="summary-grid" id="summaryGrid"><div style="color:var(--muted);font-size:12px">Loading&hellip;</div></div>
       </div>
       <div class="card dash-full" style="--w-accent:#a855f7">
-        <div class="cardTitle">&#128203; Recent Events</div>
+        <div class="cardTitle" style="display:flex;justify-content:space-between;align-items:center">
+          <span>&#128203; Recent Events</span>
+          <a href="/logs.html" style="font-size:11px;color:var(--blue);text-decoration:none;font-weight:700;text-transform:none;letter-spacing:0">Logs &rarr;</a>
+        </div>
         <div id="eventsBody"><div style="color:var(--muted);font-size:12px">Loading&hellip;</div></div>
       </div>
     </div>
@@ -417,7 +440,8 @@
 <script src="/theme.js?v=1"></script>
 <script src="/site-context.js?v=1"></script>
 <script src="/role-ui.js?v=2"></script>
-<script src="/app.js?v=23"></script>
+<script src="/app.js?v=24"></script>
+<script src="/kiosk.js?v=1"></script>
 <script src="/mobile-nav.js"></script>
 </body>
 </html>
