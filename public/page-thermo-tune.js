@@ -44,7 +44,7 @@
       var instId=inst.id;
       var effectiveSp=zsp!=null?zsp:(x.setpoint!=null?x.setpoint:21);
       var isGlobalSp=zsp==null;
-      cards+='<div style="border:1px solid var(--line);background:rgba(255,255,255,'+(isMapped?'.03':'.015)+');border-radius:12px;padding:10px'+(isMapped?'':'opacity:.5')+'">';
+      cards+='<div style="border:1px solid var(--line);background:rgba(255,255,255,'+(isMapped?'.03':'.015')+');border-radius:12px;padding:10px'+(isMapped?'':'opacity:.5')+'">';
       cards+='<div style="display:flex;justify-content:space-between;gap:6px;align-items:center">';
       cards+='<div style="display:flex;align-items:center;gap:5px;min-width:0">';
       cards+='<div style="font-size:11px;font-weight:900;color:'+(isMapped?'var(--text)':'var(--muted2)')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="zt-name-'+instId+'-'+n+'">'+esc(name)+'</div>';
