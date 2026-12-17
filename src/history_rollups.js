@@ -1,8 +1,11 @@
 'use strict';
 
+const { isNumericHistoryIo } = require('./history_utils');
+
 function createHistoryRollupService(db) {
   const getSetting = db.prepare(`SELECT value FROM app_settings WHERE key = ?`);
-  const listNumericIo = db.prepare(`SELECT id, device_id, key, type FROM io WHERE enabled = 1 AND type IN ('sensor','analog','ai')`);
+  const listIo = db.prepare(`SELECT id, device_id, key, name, type, group_name FROM io WHERE enabled = 1`);
+  const listNumericIo = { all: () => listIo.all().filter(isNumericHistoryIo) };
 
   // Use device_id + key_suffix pattern instead of LIKE '%/key' to leverage indexes.
   // The topic column stores full MQTT topics like "elaris/dev1/tele/temp1".

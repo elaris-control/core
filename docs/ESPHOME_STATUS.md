@@ -74,8 +74,8 @@ Important confirmed behavior:
 ## Current tested result
 
 Current suite result (updated 2026-12-17):
-- **50 test files passed**
-- **273 tests passed, 1 skipped**
+- **56 test files passed**
+- **294 tests passed, 1 skipped**
 
 ---
 
@@ -157,4 +157,4 @@ ESPHome in ELARIS is now in a much better state from a code-quality and regressi
 
 - ESPHome is **not fully end-to-end proven** without real hardware/toolchain
 - ESPHome **is now well-covered offline** across helper, route, and native runtime layers
-- run `npm test` for the current suite result; checkpoint was **273 passing, 1 skipped**
+- run `npm test` for the current suite result; checkpoint was **294 passing, 1 skipped**

@@ -2,6 +2,7 @@
 // src/api/io_routes.js — /api/io/* (history, overrides, entity updates)
 // Also mounts /api/history/* for site-level history queries.
 const express = require('express');
+const { isNumericHistoryIo, pickHistoryBucket } = require('../history_utils');
 
 function initIoRoutes({ db, engine, access, requireLogin, requireEngineerAccess }) {
   const router = express.Router();
@@ -143,14 +144,13 @@ function initIoRoutes({ db, engine, access, requireLogin, requireEngineerAccess 
   router.get('/:io_id/history', requireLogin, (req, res) => {
     try {
       const io_id = Number(req.params.io_id);
-      const hours = Math.min(Number(req.query.hours) || 24, 24 * 365);
+      const hours = Math.max(1, Math.min(Number(req.query.hours) || 24, 24 * 365));
       const since = Date.now() - hours * 3600 * 1000;
       const io = db.prepare('SELECT * FROM io WHERE id=?').get(io_id);
       if (!io) return res.status(404).json({ ok: false, error: 'IO not found' });
       const siteRef = access.getIoSiteRef(io_id);
       if (!siteRef || !access.canAccessSiteRef(req, siteRef)) return res.status(403).json({ ok: false, error: 'forbidden' });
-      const ioType = String(io.type || '').toLowerCase();
-      const isNumeric = ['sensor', 'analog', 'ai', 'ao', 'analog_out', 'dimmer', 'pwm', 'number'].includes(ioType) && io.group_name !== 'tele';
+      const isNumeric = isNumericHistoryIo(io);
       let points = [];
       let source = 'raw';
 
@@ -159,14 +159,7 @@ function initIoRoutes({ db, engine, access, requireLogin, requireEngineerAccess 
       // 2 < hours ≤ 48     → 5m rollups
       // 48 < hours ≤ 720   → 1h rollups
       // hours > 720        → 1d rollups
-      function pickBucket(h) {
-        if (h <= 2)   return null;   // raw
-        if (h <= 48)  return { size: '5m',  label: 'rollup_5m'  };
-        if (h <= 720) return { size: '1h',  label: 'rollup_1h'  };
-        return               { size: '1d',  label: 'rollup_1d'  };
-      }
-
-      const bucket = isNumeric ? pickBucket(hours) : null;
+      const bucket = isNumeric ? pickHistoryBucket(hours) : null;
       if (bucket) {
         const rows = db.prepare(`
           SELECT bucket_start_ts, avg_value, last_value
