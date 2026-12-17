@@ -2,6 +2,35 @@
 
 All notable changes to ELARIS Core are documented here.
 
+## [0.7.5] - 2026-12-17
+
+### Added
+
+- Kiosk / wall-panel mode for Dashboard and My Pages (topbar Kiosk button or `?kiosk=1`,
+  fullscreen/Wake Lock best-effort, Exit button and Escape close).
+- SVG thermostat dial and dimmer ring widgets with soft glow and reduced-motion support.
+- Energy Monitor: SVG Grid/Solar/Home flow diagram with live kW/W and animated active paths,
+  plus a 24h power sparkline from existing history data.
+- Modules page: URL-backed Active/Add tabs, collapsible category groups, search, sticky category
+  rail with counts, grouped catalog sections and a right-side wizard drawer.
+- History: per-chart CSV export (numeric values rounded to max 4 decimals), inferred display
+  units and cleaner number formatting.
+
+### Fixed
+
+- History endpoint classified telemetry sensors (`group_name = 'tele'`) as binary, so temperature,
+  humidity and lux charts returned flat `0` raw values instead of using 5m/1h/1d rollups.
+- Rollup builder now uses the same shared numeric classification helper.
+- History source badges and labels now reflect `rollup_5m` / `rollup_1h` / `rollup_1d` correctly.
+- Binary history y-axis shows only ON/OFF labels; tooltip uses the same units formatting.
+
+### Changed
+
+- Dashboard layout uses a 12-column bento grid: compact Clock/Weather, wider Sensors card,
+  compact empty page cards and full-width Recent Events at the bottom with a Logs link.
+- Sensor tiles show larger icons, two-line names, units and type accents.
+- Test suite checkpoint: 56 files / 294 passed / 1 skipped.
+
 ## [0.7.4] - 2026-12-17
 
 ### Added
