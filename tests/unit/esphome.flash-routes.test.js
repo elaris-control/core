@@ -80,6 +80,7 @@ function makeDb() {
       ownership_mode TEXT,
       config_source TEXT,
       read_only INTEGER,
+      encryption_key TEXT,
       created_at TEXT,
       updated_at TEXT,
       deleted_at TEXT,
