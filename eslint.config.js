@@ -46,8 +46,7 @@ function readonly(names) {
 
 module.exports = [
   {
-    // src/t.js is a tracked placeholder file left from the initial release.
-    ignores: ['node_modules/**', 'data/**', 'coverage/**', 'logs/**', 'docs/superpowers/**', 'src/t.js'],
+    ignores: ['node_modules/**', 'data/**', 'coverage/**', 'logs/**', 'docs/superpowers/**'],
   },
   {
     files: ['**/*.js'],
