@@ -25,7 +25,7 @@ A separate commercial license is required for any of the following:
 ### Important
 - ELARIS is **source-available**, not OSI-style open source, under this model.
 - The governing terms are the actual license files shipped with the project:
-  - `LICENSE-BSL-1.1.txt`
+  - `LICENSE-BSL-1.1.md`
   - `ELARIS-ADDITIONAL-USE-GRANT.md`
   - `COMMERCIAL-LICENSE.md`
 - If you need rights beyond the free non-commercial grant above, contact the licensor for a commercial agreement.
