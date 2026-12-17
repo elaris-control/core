@@ -49,17 +49,3 @@ docs/BUGS_AND_FIXES.md
 docs/CLEANUP_NOTES.md
 docs/RUNTIME_STATE.md
 docs/superpowers/
-
-# Pro modules (not open source)
-src/automation/pool_spa.js
-src/automation/hydronic_manager.js
-src/automation/irrigation.js
-src/automation/solar_v2.js
-src/automation/load_shifter.js
-src/automation/custom.js
-src/automation/custom_test_helper.js
-src/modules/pool_spa.js
-src/modules/hydronic_manager.js
-src/modules/irrigation.js
-src/modules/load_shifter.js
-src/modules/custom.js
