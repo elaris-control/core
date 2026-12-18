@@ -15,6 +15,6 @@ A commercial license may include rights such as:
 - installer / integrator rights
 - white-label rights
 - support / update terms
-- premium module access
+- access to future commercial-only integrations or add-ons (when offered)
 
 Contact: info@elariscontrol.online

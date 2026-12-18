@@ -3,7 +3,7 @@
 ELARIS is distributed under the **Business Source License 1.1 (BSL 1.1)** with an **Additional Use Grant** for non-commercial use.
 
 ### Free use allowed
-You may use **ELARIS Core and ELARIS Pro modules** free of charge for:
+You may use **ELARIS Core, including all bundled automation modules,** free of charge for:
 - personal use
 - home use
 - lab use

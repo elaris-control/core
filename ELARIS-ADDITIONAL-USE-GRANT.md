@@ -4,7 +4,7 @@ This file is used together with **Business Source License 1.1**.
 
 ## Additional Use Grant
 
-Notwithstanding the default limitations of the Business Source License 1.1, the Licensor grants permission to use the Licensed Work, including ELARIS Core and ELARIS Pro modules, without payment **only** for the following purposes:
+Notwithstanding the default limitations of the Business Source License 1.1, the Licensor grants permission to use the Licensed Work, including ELARIS Core and its bundled automation modules, without payment **only** for the following purposes:
 
 - personal use
 - home use
@@ -25,7 +25,7 @@ The Additional Use Grant above does **not** permit any of the following without 
 - white-label use
 - use in commercial customer deployments
 - bundling or embedding ELARIS into a paid product or service
-- redistribution of ELARIS Pro modules or premium functionality as part of a commercial offer
+- redistribution of ELARIS Core or its modules as part of a commercial offer
 
 ## Clarification
 

@@ -124,6 +124,9 @@ ELARIS Core includes the full automation platform for home and non-commercial us
 For **personal and non-commercial use**, all modules are available in ELARIS Core.  
 For **commercial and professional deployment**, licensing terms apply.
 
+All modules listed above ship in the same ELARIS Core repository — there is no separate
+"Pro modules" package required for home/non-commercial use.
+
 ---
 
 ## Tech stack
