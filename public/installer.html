@@ -583,7 +583,7 @@
 
   async function loadBoardProfileSummary(boardId){
     const id = String(boardId || '').trim();
-    if (!id) return null;
+    if (!id || id === 'mqtt_discovered' || id === 'yaml_draft') return null;
     if (installerProfileCache[id]) return installerProfileCache[id];
     try {
       const out = await api('/esphome/profile/' + encodeURIComponent(id));

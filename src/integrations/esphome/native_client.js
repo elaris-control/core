@@ -580,7 +580,14 @@ function createEspHomeNativeClient(ctx = {}, initialPayload = {}) {
       state.transport_state = 'idle';
       state.protocol_phase = 'stream_disconnected';
       state.error = reason ? String(reason) : null;
-      persistNativeRuntime(db, currentRuntime, { status: 'imported', last_stream_disconnect_at: toIsoNow(), last_stream_error: state.error });
+      // A managed device that also speaks MQTT stays "online" after the native
+      // session ends; only native-only imports drop back to "imported".
+      var hasMqtt = !!String(currentRuntime.mqtt_topic_root || '').trim();
+      persistNativeRuntime(db, currentRuntime, {
+        status: hasMqtt ? 'online' : 'imported',
+        last_stream_disconnect_at: toIsoNow(),
+        last_stream_error: state.error,
+      });
       emitUpdate();
     });
 

@@ -203,6 +203,37 @@ describe('ESPHome native client', () => {
     }));
   });
 
+  it('keeps an MQTT-managed device online after native disconnect', async () => {
+    const db = makeDb();
+    seedProfile(db);
+    db.prepare(`INSERT INTO esphome_devices (site_id, name, friendly_name, board_profile_id, ip_address, mqtt_topic_root, status, updated_at)
+      VALUES (1, 'boiler_node', 'Boiler Node', 'generic_esp32dev', '192.168.1.50', 'elaris/boiler_node', 'online', datetime('now'))`).run();
+
+    const mod = await loadClientModule();
+    const client = mod.createEspHomeNativeClient({ db }, { device_name: 'boiler_node', api_host: '192.168.1.50' });
+    await client.connect();
+    FakeEspHomeClient.instances[0].emit('disconnect', 'socket closed');
+
+    const row = db.prepare(`SELECT status, last_seen_at FROM esphome_devices WHERE name='boiler_node'`).get();
+    expect(row.status).toBe('online');
+    expect(row.last_seen_at).toBeTruthy();
+  });
+
+  it('returns native-only devices to imported after native disconnect', async () => {
+    const db = makeDb();
+    seedProfile(db);
+    db.prepare(`INSERT INTO esphome_devices (site_id, name, friendly_name, board_profile_id, ip_address, status, updated_at)
+      VALUES (1, 'boiler_node', 'Boiler Node', 'generic_esp32dev', '192.168.1.50', 'imported', datetime('now'))`).run();
+
+    const mod = await loadClientModule();
+    const client = mod.createEspHomeNativeClient({ db }, { device_name: 'boiler_node', api_host: '192.168.1.50' });
+    await client.connect();
+    FakeEspHomeClient.instances[0].emit('disconnect', 'socket closed');
+
+    const row = db.prepare(`SELECT status FROM esphome_devices WHERE name='boiler_node'`).get();
+    expect(row.status).toBe('imported');
+  });
+
   it('requires a live session before executeCommand', async () => {
     const db = makeDb();
     const mod = await loadClientModule();

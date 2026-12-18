@@ -1,5 +1,6 @@
 // Read-only "Detect board" helpers: serial probe + ESPHome device catalog search.
 var _detectBoardBound = false;
+var _catalogSearchSeq = 0;
 
 function toggleDetectBoardPanel() {
   var p = document.getElementById('detectBoardPanel');
@@ -67,11 +68,13 @@ async function runPortProbe() {
 async function runCatalogSearch() {
   var outEl = document.getElementById('detectCatalogResults');
   if (!outEl) return;
+  var seq = ++_catalogSearchSeq;
   var q = (document.getElementById('detectCatalogQuery') || {}).value || '';
   outEl.innerHTML = '<span style="color:var(--muted2)">Searching catalog…</span>';
   try {
     var res = await fetch('/api/esphome/device-catalog?limit=20&q=' + encodeURIComponent(q), { credentials: 'include' });
     var data = await res.json().catch(function () { return {}; });
+    if (seq !== _catalogSearchSeq) return;
     if (!res.ok) {
       outEl.innerHTML = '<span style="color:var(--muted2)">' + _detectEsc(data.error || ('HTTP ' + res.status)) + '</span>';
       return;
@@ -89,6 +92,7 @@ async function runCatalogSearch() {
           '<span style="color:var(--muted2);font-size:11px"> · ' + _detectEsc(d.name || '') + '</span></div>';
       }).join('');
   } catch (e) {
+    if (seq !== _catalogSearchSeq) return;
     outEl.innerHTML = '<span style="color:var(--bad)">Catalog search failed: ' + _detectEsc(e.message || e) + '</span>';
   }
 }

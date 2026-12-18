@@ -83,8 +83,8 @@ function detachIoReferences(db, ioIds) {
   var ids = Array.isArray(ioIds) ? ioIds.map(Number).filter(Boolean) : [];
   if (!ids.length) return { mappings: 0, scenes: 0 };
   var qm = ids.map(function() { return '?'; }).join(',');
-  var mappings = db.prepare(`DELETE FROM module_mappings WHERE io_id IN (${qm})`).run.apply(null, ids).changes || 0;
-  try { db.prepare(`DELETE FROM io_runtime_overrides WHERE io_id IN (${qm})`).run.apply(null, ids); } catch (_) {}
+  var mappings = db.prepare(`DELETE FROM module_mappings WHERE io_id IN (${qm})`).run(...ids).changes || 0;
+  try { db.prepare(`DELETE FROM io_runtime_overrides WHERE io_id IN (${qm})`).run(...ids); } catch (_) {}
   var ioIdSet = new Set(ids);
   var patchScene = db.prepare('UPDATE scenes SET actions_json=? WHERE id=?');
   var scenes = 0;
