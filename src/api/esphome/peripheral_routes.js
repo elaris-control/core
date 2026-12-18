@@ -10,6 +10,13 @@ const { safeName, sha256, parseGpio, toGpioLabel } = require('../../esphome/sche
 const { addPeripheralToYaml } = require('../../esphome/generator');
 const { parseManagedPeripherals, removeManagedPeripheralFromYaml, updateManagedPeripheralInYaml } = require('../../esphome/peripheral_editor');
 const {
+  parseDs18b20Entries,
+  swapDs18b20AddressInYaml,
+  parseOneWireDevicesFromLog,
+  logHasOneWireScan,
+  stripAnsi,
+} = require('../../esphome/onewire_pairing');
+const {
   getEspHomeBin, sendWs, updateJob,
   validatePeripheralEntity, collectYamlPinUsage, getProfilePinRules, getPinCapabilities,
   normalizePinInput, ensureDeviceAccess, hasYamlId, getCandidatePins, getDefaultI2cBus,
@@ -129,8 +136,46 @@ function deleteIoRowsForPeripheral(db, deviceName, peripheral) {
 }
 
 function sendPeripheralLog(wsApi, clientId, level, text, action) {
-  sendWs(wsApi, clientId, 'esphome_add_log', level, text);
+  sendWs(wsApi, clientId, 'esphome_add_log', level, text, action ? { action } : null);
   if (clientId && wsApi?.sendToClient) wsApi.sendToClient(clientId, { type: 'esphome_peripheral_log', level, text, action });
+}
+
+function isValidDeviceTarget(value) {
+  const s = String(value || '').trim();
+  return !!s && !s.startsWith('-') && /^[a-zA-Z0-9._:-]+$/.test(s);
+}
+
+function runEspHomeLogsSnapshot({ bin, yamlPath, ip, cfgDir, timeoutMs = 6500 }) {
+  return new Promise((resolve) => {
+    let output = '';
+    let finished = false;
+    let timer = null;
+    let proc = null;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (timer) clearTimeout(timer);
+      try { if (proc && !proc.killed) proc.kill('SIGTERM'); } catch (_) {}
+      resolve(output);
+    };
+    try {
+      proc = spawn(bin, ['logs', '--device', ip, yamlPath], { cwd: cfgDir });
+    } catch (e) {
+      resolve(String(e?.message || e));
+      return;
+    }
+    timer = setTimeout(finish, timeoutMs);
+    const onData = (d) => {
+      output += d.toString('utf8');
+      if (/\[C\]\[(?:dallas\.temp\.sensor|pcf8574|bh1750|sht3xd|api):/.test(stripAnsi(output)) && /gpio\.one_wire:\d+\]:\s*(?:Found devices:|Found no devices!)/.test(stripAnsi(output))) {
+        setTimeout(finish, 120);
+      }
+    };
+    proc.stdout.on('data', onData);
+    proc.stderr.on('data', onData);
+    proc.on('error', (e) => { output += '\n' + String(e?.message || e); finish(); });
+    proc.on('close', finish);
+  });
 }
 
 function deviceAllowsManagedEdit(device) {
@@ -567,6 +612,86 @@ function mountPeripheralRoutes({ app, db, wsApi, dataDir, cfgDir, requireEnginee
       waitText: `Waiting for the device to reconnect and publish MQTT config/state so ELARIS can refresh IO "${clean.eKey}".`,
       configMode: 'edit_peripheral',
       onSuccess: () => syncIoRowsForPeripheral(db, device.name, current, nextEntityMeta, device.board_profile_id),
+    });
+  });
+
+  app.post('/api/esphome/device/:id/onewire/scan', requireEngineerAccess, async (req, res) => {
+    const deviceId = Number(req.params.id);
+    if (!db) return res.status(500).json({ ok: false, error: 'database_unavailable' });
+    const device = stmts.getDeviceById.get(deviceId);
+    if (!ensureDeviceAccess(req, device, res, access)) return;
+    if (!device?.yaml_path || !fs.existsSync(device.yaml_path)) return res.status(400).json({ ok: false, error: 'yaml_file_not_found' });
+    if (state.activeFlash) return res.status(409).json({ ok: false, error: 'flash_in_progress' });
+    const ip = String((req.body && req.body.ip) || device.ip_address || '').trim();
+    if (!ip) return res.status(400).json({ ok: false, error: 'ip_required' });
+    if (!isValidDeviceTarget(ip)) return res.status(400).json({ ok: false, error: 'invalid_ip' });
+    const bin = getEspHomeBin(dataDir);
+    if (!bin) return res.status(503).json({ ok: false, error: 'esphome_not_installed' });
+    const yamlText = fs.readFileSync(device.yaml_path, 'utf8');
+    const configuredRaw = parseDs18b20Entries(yamlText).entries || [];
+    const logText = await runEspHomeLogsSnapshot({ bin, yamlPath: device.yaml_path, ip, cfgDir });
+    if (!logHasOneWireScan(logText)) {
+      return res.status(502).json({ ok: false, error: 'onewire_scan_failed', details: stripAnsi(logText).slice(-800) });
+    }
+    const scanned = parseOneWireDevicesFromLog(logText);
+    const configured = configuredRaw.map((e) => {
+      const status = e.address ? (scanned.includes(e.address) ? 'paired' : 'missing') : 'legacy_index';
+      return {
+        key: e.key,
+        id: e.id,
+        name: e.name,
+        address: e.address,
+        index: e.index,
+        one_wire_id: e.one_wire_id,
+        status,
+        matched: e.address ? scanned.includes(e.address) : null,
+      };
+    });
+    const assigned = new Set(configured.filter((e) => e.address).map((e) => e.address));
+    const unassigned = scanned.filter((addr) => !assigned.has(addr));
+    res.json({
+      ok: true,
+      device_id: deviceId,
+      device_name: device.name || null,
+      ip,
+      scanned,
+      configured,
+      unassigned,
+      has_fixed_addresses: configured.some((e) => !!e.address),
+    });
+  });
+
+  app.post('/api/esphome/device/:id/onewire/pair', requireEngineerAccess, (req, res) => {
+    const body = req.body || {};
+    const deviceId = Number(req.params.id);
+    const key = String(body.key || '').trim();
+    const address = String(body.address || '').trim();
+    const clientId = String(body.client_id || '').trim() || null;
+    if (!db) return res.status(500).json({ ok: false, error: 'database_unavailable' });
+    if (!key) return res.status(400).json({ ok: false, error: 'key_required' });
+    if (!address) return res.status(400).json({ ok: false, error: 'address_required' });
+    const device = stmts.getDeviceById.get(deviceId);
+    if (!ensureDeviceAccess(req, device, res, access)) return;
+    if (!deviceAllowsManagedEdit(device)) return res.status(409).json({ ok: false, error: 'device_is_read_only' });
+    if (!device?.yaml_path || !fs.existsSync(device.yaml_path)) return res.status(400).json({ ok: false, error: 'yaml_file_not_found' });
+    const ip = String(body.ip || device.ip_address || '').trim();
+    if (!ip) return res.status(400).json({ ok: false, error: 'ip_required' });
+    if (!isValidDeviceTarget(ip)) return res.status(400).json({ ok: false, error: 'invalid_ip' });
+    const existingYaml = fs.readFileSync(device.yaml_path, 'utf8');
+    let swapped;
+    try {
+      swapped = swapDs18b20AddressInYaml(existingYaml, key, address);
+    } catch (e) {
+      return res.status(400).json({ ok: false, error: String(e?.message || e) });
+    }
+    return runPeripheralFlash({
+      action: 'onewire_pair', req, res, db, wsApi, dataDir, cfgDir, state, stmts, access,
+      deviceId, ip, clientId, updatedYaml: swapped.yaml, originalYaml: existingYaml,
+      originalYamlHash: device.yaml_hash || null, boardProfileId: device.board_profile_id,
+      resultKey: swapped.key,
+      successText: `✓ Flash complete — DS18B20 "${swapped.key}" paired to ${swapped.address} on "${device.friendly_name || device.name}"`,
+      waitText: `Waiting for the device to reboot and publish fresh readings for "${swapped.key}".`,
+      configMode: 'onewire_pair',
     });
   });
 

@@ -17,6 +17,7 @@
   <script src="/js/esphome/use_my_yaml.js?v=1"></script>
   <script src="/js/esphome/native_import.js?v=1"></script>
   <script src="/js/esphome/peripheral.js?v=1"></script>
+  <script src="/js/esphome/onewire.js?v=1"></script>
   <script src="/js/esphome/detect_board.js?v=1"></script>
   <title>ELARIS — ESPHome Installer</title>
   <link rel="icon" href="/favicon.ico">
@@ -285,6 +286,7 @@
         <span style="font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-right:4px">Tools</span>
         <button class="btn" onclick="togglePeripheralLibrary()" style="font-size:12px">&#128268; Peripheral Library</button>
         <button class="btn" onclick="toggleAddPeripheral()" style="font-size:12px">&#10133; Add Sensor to Device</button>
+        <button class="btn" onclick="toggleOneWirePanel()" style="font-size:12px">&#128279; 1-Wire / DS18B20</button>
         <button class="btn" onclick="toggleProfileManager()" style="font-size:12px">&#128736; Board Profiles</button>
         <button class="btn" onclick="toggleDetectBoardPanel()" style="font-size:12px">&#128269; Detect board</button>
         <span style="font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-left:12px;margin-right:4px">Flash</span>
@@ -427,6 +429,64 @@
           <div style="font-size:18px;margin-bottom:4px">&#10003;</div>
           <div style="font-weight:800;font-size:13px" id="apDoneTitle">Peripheral updated</div>
           <div style="font-size:12px;color:var(--muted2);margin-top:4px" id="apDoneText">The device will restart, publish its updated MQTT config, and the new IO should auto-appear in Installer as Pending within ~30 seconds.</div>
+        </div>
+      </div>
+
+      <!-- ── 1-Wire / DS18B20 Replacement & Re-pair ── -->
+      <div class="card-step" id="oneWirePanel" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <h2 style="margin:0">&#128279; 1-Wire / DS18B20 Replacement</h2>
+          <button class="btn" onclick="document.getElementById('oneWirePanel').style.display='none'">&#215; Close</button>
+        </div>
+        <p style="font-size:12px;color:var(--muted2);margin-bottom:8px">
+          Re-pair a replaced DS18B20 probe to an existing key without changing its ELARIS IO or automations.
+          Replace the probe, <strong>power-cycle the device</strong> so the 1-Wire bus scans the new ROM address, then click <strong>Scan 1-Wire</strong>.
+        </p>
+        <p style="font-size:12px;color:var(--muted2);margin-bottom:14px">
+          If you only unplugged and reconnected the <em>same</em> probe, no re-pair is needed — it recovers on the next 30s poll.
+          Pairing writes the new fixed address to the device YAML and flashes it via OTA.
+        </p>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>Device</label>
+            <select id="owDeviceSelect" onchange="owOnDeviceChange()">
+              <option value="">— select device —</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Device IP (for log scan + OTA)</label>
+            <input type="text" id="owIp" placeholder="192.168.1.x" oninput="owUpdateApplyState()">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <button class="btn" id="owScanBtn" onclick="owScan()">&#128269; Scan 1-Wire</button>
+          <button class="btn btnPrimary" id="owApplyBtn" onclick="owApply()" disabled>&#9889; Apply &amp; Flash OTA</button>
+        </div>
+        <div id="owStatus" style="font-size:12px;color:var(--muted2);margin-bottom:12px">Select a device and click Scan 1-Wire.</div>
+        <div id="owCurrentWrap" style="display:none;margin-bottom:14px">
+          <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px">Configured DS18B20 keys</div>
+          <div id="owCurrentList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px"></div>
+        </div>
+        <div id="owScanWrap" style="display:none;margin-bottom:14px">
+          <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px">Detected 1-Wire ROM addresses</div>
+          <div id="owScanList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px"></div>
+        </div>
+        <div class="form-grid" id="owPairGrid" style="display:none">
+          <div class="form-row">
+            <label>Sensor key to re-pair</label>
+            <select id="owKey" onchange="owUpdateApplyState()"></select>
+          </div>
+          <div class="form-row">
+            <label>New ROM address</label>
+            <input id="owAddress" list="owAddressList" placeholder="e.g. 0x01020304050607a1" oninput="owUpdateApplyState()" autocomplete="off">
+            <datalist id="owAddressList"></datalist>
+          </div>
+        </div>
+        <div class="terminal" id="owTerminal" style="display:none;margin-top:12px;height:220px"></div>
+        <div id="owDone" style="display:none;margin-top:12px;padding:12px;border-radius:10px;border:1px solid var(--good);background:rgba(34,217,122,.08);text-align:center">
+          <div style="font-size:18px;margin-bottom:4px">&#10003;</div>
+          <div style="font-weight:800;font-size:13px" id="owDoneTitle">DS18B20 paired</div>
+          <div style="font-size:12px;color:var(--muted2);margin-top:4px" id="owDoneText">The device will reboot and publish fresh readings on the same key.</div>
         </div>
       </div>
 
@@ -1134,10 +1194,12 @@ function connectWS() {
       }
 
       if (msg.type === 'esphome_add_log') {
-        apTermLine(msg.level || 'info', msg.text || '');
+        if (msg.action === 'onewire_pair' && typeof owTermLine === 'function') owTermLine(msg.level || 'info', msg.text || '');
+        else apTermLine(msg.level || 'info', msg.text || '');
       }
 
       if (msg.type === 'esphome_add_done' || msg.type === 'esphome_peripheral_done') {
+        if (msg.action === 'onewire_pair' && typeof owHandleDone === 'function') { owHandleDone(msg); return; }
         apResetFlashUI(msg.ok, msg.action);
         if (msg.ok) {
           document.getElementById('apDone').style.display = '';

@@ -46,6 +46,7 @@ function esphomeAuxPanelIds() {
   return [
     'peripheralLibraryPanel',
     'addPeripheralPanel',
+    'oneWirePanel',
     'deviceBrowserPanel',
     'yamlImportPanel',
     'profileManagerPanel',

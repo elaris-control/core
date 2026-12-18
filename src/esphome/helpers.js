@@ -443,8 +443,8 @@ function checkEsphome(dataDir, execFn) {
   catch { return { ok: false }; }
 }
 
-function sendWs(wsApi, clientId, type, level, text) {
-  const msg = { type, level, text, ts: Date.now() };
+function sendWs(wsApi, clientId, type, level, text, extra) {
+  const msg = { type, level, text, ts: Date.now(), ...(extra && typeof extra === 'object' ? extra : {}) };
   if (clientId && wsApi.sendToClient) wsApi.sendToClient(clientId, msg);
   if (type === 'esphome_log' && wsApi.broadcastLog) wsApi.broadcastLog({ level, text: `[FLASH] ${text}`, ts: Date.now() });
 }

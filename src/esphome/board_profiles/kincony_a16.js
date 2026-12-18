@@ -22,7 +22,9 @@ module.exports = {
     clk: { mode: 'CLK_OUT', pin: 17 },
     phy_addr: 0,
   },
-  i2c: { sda: 4, scl: 5, scan: true, id: 'bus_a' },
+  // 10 kHz is more reliable on the A16 external sensor header/wiring than the
+  // 50 kHz default (field-validated 2026-12-18: BH1750/SHT3x NACKed at 50 kHz).
+  i2c: { sda: 4, scl: 5, scan: true, id: 'bus_a', frequency: 10000 },
   pcf8574: [
     { id: 'outputs_1_8',  address: '0x24' },
     { id: 'outputs_9_16', address: '0x25' },
@@ -74,7 +76,9 @@ module.exports = {
       mode: 'INPUT',
       inverted: true,
     })),
-    // 3 GPIO HT sensor ports (DS18B20 / DHT11)
+    // 3 GPIO HT sensor ports (DS18B20 / DHT11). New boards start index-based so
+    // any attached probes auto-discover; fixed ROM addresses are pair-specific and
+    // belong in each device YAML (see generator address support + 1-Wire pairing UI).
     { key: 'ht_1', name: 'HT Sensor Port 1', type: 'ds18b20', source: 'HT1', pin: 'GPIO32', index: 0 },
     { key: 'ht_2', name: 'HT Sensor Port 2', type: 'ds18b20', source: 'HT2', pin: 'GPIO33', index: 0 },
     { key: 'ht_3', name: 'HT Sensor Port 3', type: 'ds18b20', source: 'HT3', pin: 'GPIO14', index: 0 },

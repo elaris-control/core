@@ -11,7 +11,7 @@ describe('ESPHome generator / overrides', () => {
       board: 'esp32dev',
       platform: 'esp32',
       frameworkDefault: 'esp-idf',
-      i2c: { sda: 4, scl: 5, id: 'bus_a' },
+      i2c: { sda: 4, scl: 5, id: 'bus_a', frequency: 10000 },
     };
     const yaml = generateYAML({ profile, payload: {
       device_name: 'Test Node',
@@ -44,9 +44,11 @@ describe('ESPHome generator / overrides', () => {
     expect(yaml).toContain('name: "climate_1"');
     expect(yaml).toContain('name: "climate_1_hum"');
     expect(yaml).not.toContain('name: "Top Temp"');
-    // Single publish channel: non-identity entities are internal so ESPHome does not
-    // auto-publish standard state topics; only the explicit ELARIS mqtt.publish remains.
-    expect((yaml.match(/internal: true/g) || []).length).toBe(5);
+    // All IO entities stay visible to the native API (no internal: true), while a
+    // null MQTT topic_prefix stops ESPHome from auto-publishing standard MQTT state
+    // topics; only the explicit ELARIS mqtt.publish remains.
+    expect((yaml.match(/internal: true/g) || []).length).toBe(0);
+    expect(yaml).toContain('  topic_prefix:\n');
     // Config publish must be a single-line retained payload (no folded block).
     expect(yaml).toContain('retain: true');
     expect(yaml).toContain('payload: \'{"device"');
@@ -55,6 +57,7 @@ describe('ESPHome generator / overrides', () => {
     // Profile i2c (numeric pins) and board-port lookup (GPIO labels) must not
     // produce a duplicate bus definition.
     expect((yaml.match(/^\s*id: bus_a\s*$/gm) || []).length).toBe(1);
+    expect(yaml).toContain('  frequency: 10000\n');
   });
 
   it('uses canonical relay/DI keys as ESPHome entity names', () => {
@@ -72,7 +75,29 @@ describe('ESPHome generator / overrides', () => {
     } });
     expect(yaml).toContain('name: "relay_1"');
     expect(yaml).toContain('name: "di_1"');
-    expect((yaml.match(/internal: true/g) || []).length).toBe(2);
+    expect((yaml.match(/internal: true/g) || []).length).toBe(0);
+    expect(yaml).toContain('  topic_prefix:\n');
+  });
+
+  it('emits fixed DS18B20 ROM addresses instead of shuffle-prone indexes when provided', () => {
+    const profile = {
+      id: 'kincony_kc868_a16', label: 'KC868-A16', board: 'esp32dev', platform: 'esp32',
+      frameworkDefault: 'esp-idf', i2c: { sda: 4, scl: 5, id: 'bus_a' },
+    };
+    const yaml = generateYAML({ profile, payload: {
+      device_name: 'Test Node', framework: 'esp-idf', transport: 'wifi', network_mode: 'wifi',
+      wifi_ssid: 'ssid', wifi_pass: 'pass', mqtt_host: '192.168.1.2',
+      entities: [
+        { key: 'ht_1', name: 'HT1', type: 'ds18b20', pin: 'GPIO32', address: '0x01020304050607A1' },
+        { key: 'ht_2', name: 'HT2', type: 'ds18b20', pin: 'GPIO32', address: '01020304050607b2' },
+        { key: 'ht_3', name: 'HT3', type: 'ds18b20', pin: 'GPIO32' },
+      ],
+    } });
+    expect(yaml).toContain('address: 0x01020304050607a1');
+    expect(yaml).toContain('address: 0x01020304050607b2');
+    expect(yaml).toContain('index: 2');
+    expect(yaml).not.toContain('index: 0');
+    expect(yaml).not.toContain('index: 1');
   });
 
   it('maps a *_temp sht3x key to a compact *_hum key everywhere', () => {
