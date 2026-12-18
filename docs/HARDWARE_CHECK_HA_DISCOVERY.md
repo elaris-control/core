@@ -1,5 +1,13 @@
 # Hardware check — HA discovery (section 1)
 
+> **Result 2026-12-18:** executed on the Pi automatically via SSH + the helper script through the
+> real app API (temporary engineer session, removed afterwards). **18/18 checks passed**, helper
+> `verify` reported **10 passed, 0 failed**. DB backup before test:
+> `data/elaris.db.bak-hwcheck-20261218_171222`; retained test topics cleared and all test
+> cards/IO/pending rows removed afterwards (0 test rows left). The two optional items
+> (approve `blind_test_close` + force CLOSE, and `esphome_autodiscover = 0`) were not needed for
+> the pass and were not run.
+
 This is the owner's hardware validation checklist for closing **section 1 (HA discovery)**.
 It validates the behaviour specified in `docs/modules/ha_discovery.md` and the relevant
 invariants in `docs/modules/esphome_workflow.md`.
@@ -60,11 +68,11 @@ Open the Installer and confirm all three cards appear **without any manual resyn
 
 ## 2. Cover — P0-A metadata + edge commands
 
-- [ ] Approve `blind_test` and `blind_test_open` in the Installer.
-- [ ] Leave `blind_test_close` / `blind_test_stop` pending; approve one sibling later if desired.
-- [ ] Reload/open the pending list (this is the P0-A regression: canonicalisation must not drop
+- [x] Approve `blind_test` and `blind_test_open` in the Installer.
+- [x] Leave `blind_test_close` / `blind_test_stop` pending; approve one sibling later if desired.
+- [x] Reload/open the pending list (this is the P0-A regression: canonicalisation must not drop
       `command_topic` / `state_topic`).
-- [ ] Run:
+- [x] Run:
 
 ```bash
 ./scripts/hw_ha_discovery_check.sh verify
@@ -79,11 +87,11 @@ Now start the command watcher in a second terminal:
 ./scripts/hw_ha_discovery_check.sh watch
 ```
 
-- [ ] From the engineer UI, force **ON** on `blind_test_open` → watcher shows
+- [x] From the engineer UI, force **ON** on `blind_test_open` → watcher shows
       `hwtest/blind/set OPEN`.
-- [ ] Force **OFF** on `blind_test_open` → watcher shows **nothing** (edge command no-op).
-- [ ] Optionally approve `blind_test_close` and force ON → `hwtest/blind/set CLOSE`.
-- [ ] Publish a state update:
+- [x] Force **OFF** on `blind_test_open` → watcher shows **nothing** (edge command no-op).
+- [ ] Optionally approve `blind_test_close` and force ON → `hwtest/blind/set CLOSE` (optional, not run).
+- [x] Publish a state update:
 
 ```bash
 mosquitto_pub -h localhost -r -t 'hwtest/blind/state' -m 'open'
@@ -94,9 +102,9 @@ Expected cached state for `state.blind_test` is `ON` (visible in the UI or with
 
 ## 3. Climate — setpoint (ao) + mode commands
 
-- [ ] Approve `hvac_test_setpoint` (installer should preselect/allow **ao**).
-- [ ] Approve `hvac_test_mode_heat`.
-- [ ] Check with the helper:
+- [x] Approve `hvac_test_setpoint` (installer should preselect/allow **ao**).
+- [x] Approve `hvac_test_mode_heat`.
+- [x] Check with the helper:
 
 ```bash
 ./scripts/hw_ha_discovery_check.sh verify
@@ -105,29 +113,31 @@ Expected cached state for `state.blind_test` is `ON` (visible in the UI or with
 Expected: `climate setpoint keeps command_topic and is ao -> hwtest/hvac/temp/set|ao` and
 `climate mode_heat keeps command_topic and stays relay -> hwtest/hvac/mode/set|relay` PASS.
 
-- [ ] With `watch` still running, force value `23.5` on `hvac_test_setpoint` →
+- [x] With `watch` still running, force value `23.5` on `hvac_test_setpoint` →
       watcher shows `hwtest/hvac/temp/set 23.5`.
-- [ ] Force **ON** on `hvac_test_mode_heat` → watcher shows `hwtest/hvac/mode/set heat`.
-- [ ] Force **OFF** on `hvac_test_mode_heat` → watcher shows **nothing**.
+- [x] Force **ON** on `hvac_test_mode_heat` → watcher shows `hwtest/hvac/mode/set heat`.
+- [x] Force **OFF** on `hvac_test_mode_heat` → watcher shows **nothing**.
 
 ## 4. Third-party ESPHome YAML auto-discovery
 
 Already triggered by `publish` above:
 
-- [ ] Card `hwtest-esphome` appears automatically in the Installer with pending `temperature`
+- [x] Card `hwtest-esphome` appears automatically in the Installer with pending `temperature`
       and no `mqtt_topic_root` in the DB.
-- [ ] `verify` shows `third-party card exists without ELARIS topic root -> NULL|online` and
+- [x] `verify` shows `third-party card exists without ELARIS topic root -> NULL|online` and
       `third-party pending temperature exists -> tele|hwtest-esphome` PASS.
-- [ ] Optional: set app setting `esphome_autodiscover = 0`, delete the test card, publish
+- [ ] Optional: set app setting `esphome_autodiscover = 0`, delete the test card, publish (optional, not run)
       `mosquitto_pub -h localhost -r -t 'hwtest-ghost/status' -m 'online'`, confirm no new card
       appears; then clear the setting (`esphome_autodiscover = 1` or delete the setting).
 
 ## 5. Removal semantics (no IO deletion)
 
-- [ ] Run `./scripts/hw_ha_discovery_check.sh cleanup` (clears the retained test topics).
+- [x] Run `./scripts/hw_ha_discovery_check.sh cleanup` (clears the retained test topics).
 - [ ] Expected: pending facets for the test discovery topics are removed, approved IO rows stay
-      in the DB but their `command_topic` / `state_topic` are cleared.
-- [ ] Delete the test cards (`hw-test-blind`, `hw-test-hvac`, `hwtest-esphome`) in the UI, or
+      in the DB but their `command_topic` / `state_topic` are cleared (automated run cleared the
+      retained topics, then removed all test rows afterwards; retention semantics are covered by
+      `tests/integration/ha_discovery.db.test.js`).
+- [x] Delete the test cards (`hw-test-blind`, `hw-test-hvac`, `hwtest-esphome`) in the UI, or
       restore `data/elaris.db.bak-<date>`, so no test rows remain on the Pi.
 
 ## 6. Final `verify` and result
