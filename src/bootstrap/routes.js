@@ -11,6 +11,7 @@ const { initAutomationRoutes } = require('../api/automation_routes');
 const { initScenesRoutes } = require('../api/scenes_routes');
 const { initNotificationsRoutes } = require('../api/notifications_routes');
 const { initIoRoutes, initHistoryRoutes } = require('../api/io_routes');
+const { initFloorplanRoutes } = require('../api/floorplan_routes');
 const { initDevicesRoutes } = require('../api/devices_routes');
 const { initSitesRoutes } = require('../api/sites_routes');
 const { initZonesRoutes } = require('../api/zones_routes');
@@ -64,6 +65,7 @@ function mountAllRoutes(app, ctx) {
   app.use('/api/notifications', initNotificationsRoutes(apiCtx));
   app.use('/api/io', requireLogin, initIoRoutes(apiCtx));
   app.use('/api/history', requireLogin, initHistoryRoutes(apiCtx));
+  app.use('/api/floorplan', initFloorplanRoutes(apiCtx));
   app.use('/api/devices', requireLogin, initDevicesRoutes(apiCtx));
   app.use('/api/sites', initSitesRoutes(apiCtx));
   app.use('/api/zones', requireLogin, initZonesRoutes(apiCtx));

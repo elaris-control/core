@@ -6,7 +6,7 @@ import dbModule from '../../src/db.js';
 import ioRoutesModule from '../../src/api/io_routes.js';
 
 const { initDB } = dbModule;
-const { initIoRoutes } = ioRoutesModule;
+const { initIoRoutes, initHistoryRoutes } = ioRoutesModule;
 
 const tempDirs = [];
 const openHandles = [];
@@ -109,6 +109,32 @@ describe('GET /api/io/:id/history', () => {
     const daily = callHistory(router, ioId, 2160);
     expect(daily.body.source).toBe('rollup_1d');
     expect(daily.body.points.map((p) => p.v)).toEqual([19.5]);
+  });
+
+  it('includes ha_config in the site IO list for Floor Plan facet detection', () => {
+    const api = openTempDb();
+    api.db.prepare('INSERT INTO sites(name, is_private, created_ts) VALUES(?, 0, ?)').run('Test Site', Date.now());
+    const siteId = api.db.prepare('SELECT id FROM sites LIMIT 1').get().id;
+    api.db.prepare('INSERT INTO device_site(device_id, site_id, assigned_ts) VALUES(?, ?, ?)').run('dev-1', siteId, Date.now());
+    const info = api.db.prepare(`
+      INSERT INTO io(device_id, key, group_name, type, name, created_ts, enabled, ha_config)
+      VALUES(?, ?, ?, ?, ?, ?, 1, ?)
+    `).run('dev-1', 'blind1', 'state', 'di', 'Blind', Date.now(), JSON.stringify({ _elaris: { component: 'cover', role: 'state' } }));
+    expect(info.lastInsertRowid).toBeTruthy();
+    const router = initHistoryRoutes({
+      db: api.db,
+      access: {
+        getSiteRef: (id) => ({ site_id: Number(id) }),
+        canAccessSiteRef: () => true,
+      },
+      requireLogin: (_req, _res, next) => next && next(),
+    });
+    const layer = router.stack.find((l) => l.route && l.route.path === '/site/:site_id' && l.route.methods.get);
+    const res = createRes();
+    layer.route.stack[layer.route.stack.length - 1].handle({ params: { site_id: String(siteId) }, headers: {} }, res);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ios).toHaveLength(1);
+    expect(JSON.parse(res.body.ios[0].ha_config)._elaris.component).toBe('cover');
   });
 
   it('keeps relay/DI history binary and skips numeric rollups', () => {

@@ -20,7 +20,7 @@ function createHttpApp({ isProd = false } = {}) {
     app.use(cors({ origin: process.env.CORS_ORIGIN.split(',').map(s => s.trim()), credentials: true }));
   }
 
-  app.use(express.json({ limit: '256kb' }));
+  app.use(express.json({ limit: '1mb' }));
 
   const SKIP_LOG = [
     '/api/me','/api/version','/api/nav/pages','/api/sites','/api/io/pinned','/api/logs',

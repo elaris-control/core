@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>ELARIS - Floor Plan</title>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("elaris_theme")||"dark";}catch(e){document.documentElement.dataset.theme="dark";}</script>
+  <script src="/csrf.js?v=1"></script>
+  <script src="/js/core.js?v=1"></script>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/styles.css?v=26">
+  <link rel="stylesheet" href="/mobile-nav.css">
+<style>
+.fp-page{display:flex;flex-direction:column;flex:1;overflow:hidden;min-width:0}
+.fp-topbar{display:flex;align-items:center;gap:10px;padding:12px 20px;flex-wrap:wrap;border-bottom:1px solid var(--line);flex-shrink:0}
+.fp-topbar h1{font-size:15px;font-weight:800;margin:0 10px 0 0}
+.fp-topbar .fp-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fp-floor-tabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fp-floor-tab{padding:6px 12px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:'Outfit',sans-serif;font-size:11px;font-weight:800;cursor:pointer;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fp-floor-tab.active{border-color:rgba(29,140,255,.65);background:rgba(29,140,255,.16);color:var(--blue)}
+.fp-floor-tab.fp-floor-add{border-style:dashed;color:var(--muted2)}
+.fp-body{display:flex;flex:1;min-height:0;overflow:hidden}
+.fp-main{flex:1;min-width:0;padding:18px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.fp-stage-wrap{position:relative;flex:1;min-height:420px;display:flex;align-items:center;justify-content:center}
+.fp-stage{position:relative;width:100%;height:100%;min-height:420px;border-radius:16px;border:1px solid var(--line);overflow:hidden;background-color:#0b101b;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:36px 36px;background-position:center;box-shadow:0 14px 40px rgba(0,0,0,.28);touch-action:none;cursor:grab}
+.fp-stage.edit-mode{cursor:default}
+.fp-stage.is-panning{cursor:grabbing}
+.fp-world{position:absolute;inset:0;transform-origin:0 0;will-change:transform;background-repeat:no-repeat;background-position:center;background-size:100% 100%}
+.fp-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible}
+.fp-shapes{position:absolute;inset:0;pointer-events:none;z-index:3}
+.fp-shape{position:absolute;box-sizing:border-box;user-select:none}
+.fp-world.edit .fp-shape{pointer-events:auto;cursor:grab}
+.fp-world.edit .fp-shape:active{cursor:grabbing}
+.fp-room{border:1.5px solid rgba(29,140,255,.6);border-radius:10px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:1px;padding:4px 7px;overflow:hidden}
+.fp-room-label{font-size:10px;font-weight:800;letter-spacing:.03em;color:var(--text);text-shadow:0 1px 3px rgba(0,0,0,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;pointer-events:none}
+.fp-room-summary{font-size:9px;font-weight:800;font-family:'Geist Mono',monospace;color:rgba(226,232,240,.86);text-shadow:0 1px 3px rgba(0,0,0,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;pointer-events:none}
+.fp-stage:not(.edit-mode) .fp-room{pointer-events:auto;cursor:pointer}
+.fp-room.is-alert{border-color:rgba(239,68,68,.85)!important;box-shadow:0 0 0 2px rgba(239,68,68,.15)}
+.fp-site-select{padding:5px 10px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:'Outfit',sans-serif;font-size:11px;font-weight:700;outline:none;max-width:170px}
+.fp-scene-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 20px;border-bottom:1px solid var(--line);flex-shrink:0}
+.fp-scene-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:'Outfit',sans-serif;font-size:11px;font-weight:800;cursor:pointer}
+.fp-scene-chip:hover{border-color:var(--blue);color:var(--blue)}
+.fp-scene-chip[disabled]{opacity:.5;cursor:wait}
+.fp-room-resize{display:none;position:absolute;right:-7px;bottom:-7px;width:14px;height:14px;border-radius:4px;border:1.5px solid var(--blue);background:#0d1221;cursor:nwse-resize;pointer-events:auto}
+.fp-world.edit .fp-room-resize{display:block}
+.fp-text-label{transform:translate(-50%,-50%);font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;padding:2px 7px;border-radius:999px;background:rgba(8,12,20,.68);border:1px solid rgba(255,255,255,.08);text-shadow:0 1px 3px rgba(0,0,0,.7);max-width:180px;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.fp-world.edit .fp-text-label{pointer-events:auto}
+.fp-line-handle{display:none;position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #fff;background:var(--blue);transform:translate(-50%,-50%);cursor:crosshair;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.fp-world.edit .fp-line-handle{display:block}
+.fp-stage-title{position:absolute;left:14px;top:12px;z-index:4;padding:5px 12px;border-radius:999px;background:rgba(8,12,20,.72);border:1px solid var(--line);font-size:11px;font-weight:800;color:var(--text);backdrop-filter:blur(8px);pointer-events:none}
+.fp-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted2);font-size:13px;text-align:center;padding:30px;pointer-events:none;z-index:4}
+.fp-empty .big{font-size:34px;opacity:.75}
+.fp-zoom-controls{position:absolute;right:12px;bottom:12px;z-index:15;display:flex;gap:4px;align-items:center;padding:4px;border-radius:10px;background:rgba(8,12,20,.78);border:1px solid var(--line);backdrop-filter:blur(8px)}
+.fp-zoom-controls button{width:28px;height:28px;border-radius:7px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text);font-size:14px;font-weight:800;cursor:pointer;line-height:1}
+.fp-zoom-controls button.fp-zoom-reset{width:auto;padding:0 8px;font-size:10px}
+.fp-zoom-controls span{font-size:10px;font-weight:800;font-family:'Geist Mono',monospace;color:var(--muted2);min-width:38px;text-align:center}
+.fp-marker{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:none;padding:0;cursor:pointer;z-index:5;touch-action:none;color:var(--text);font-family:'Outfit',sans-serif}
+.fp-marker.edit{cursor:grab}
+.fp-marker.edit:active{cursor:grabbing}
+.fp-marker-dot{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:19px;border:1.5px solid var(--line2);background:rgba(13,18,33,.86);box-shadow:0 6px 18px rgba(0,0,0,.4);backdrop-filter:blur(6px);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.fp-marker:hover .fp-marker-dot{transform:translateY(-2px);border-color:var(--blue)}
+.fp-marker.is-on .fp-marker-dot{border-color:rgba(34,217,122,.7);box-shadow:0 0 0 3px rgba(34,217,122,.12),0 6px 18px rgba(0,0,0,.4)}
+.fp-marker.is-ao .fp-marker-dot{border-color:rgba(245,200,66,.55)}
+.fp-marker.is-stale .fp-marker-dot{border-color:rgba(148,163,184,.55);opacity:.78}
+.fp-marker.is-forced .fp-marker-dot{border-color:rgba(245,158,11,.8);box-shadow:0 0 0 3px rgba(245,158,11,.18),0 6px 18px rgba(0,0,0,.4)}
+.fp-marker.is-orphan .fp-marker-dot{border-style:dashed;border-color:var(--bad);opacity:.75}
+.fp-marker.is-alert .fp-marker-dot{border-color:rgba(239,68,68,.95);box-shadow:0 0 0 4px rgba(239,68,68,.22),0 6px 18px rgba(0,0,0,.45);animation:fpAlertPulse 1.2s ease-in-out infinite}
+.fp-marker.is-active .fp-marker-dot{border-color:rgba(245,200,66,.75)}
+.fp-marker.is-heating .fp-marker-dot{border-color:rgba(249,115,22,.85);box-shadow:0 0 0 3px rgba(249,115,22,.16),0 6px 18px rgba(0,0,0,.4)}
+.fp-marker.is-cooling .fp-marker-dot{border-color:rgba(56,189,248,.85);box-shadow:0 0 0 3px rgba(56,189,248,.16),0 6px 18px rgba(0,0,0,.4)}
+@keyframes fpAlertPulse{0%,100%{box-shadow:0 0 0 3px rgba(239,68,68,.18),0 6px 18px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 8px rgba(239,68,68,.06),0 6px 18px rgba(0,0,0,.45)}}
+.fp-marker-badge.alert{border-color:rgba(239,68,68,.7);color:#fca5a5;background:rgba(239,68,68,.2)}
+.fp-marker-label{font-size:10px;font-weight:800;white-space:nowrap;padding:2px 7px;border-radius:999px;background:rgba(8,12,20,.72);border:1px solid var(--line);max-width:140px;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(6px)}
+.fp-marker-val{font-size:10px;font-weight:800;font-family:'Geist Mono',monospace;color:var(--muted2);padding:1px 6px;border-radius:999px;background:rgba(8,12,20,.72);border:1px solid var(--line);backdrop-filter:blur(6px)}
+.fp-marker.is-on .fp-marker-val{color:#22d97a}
+.fp-marker-badge{position:absolute;top:-8px;left:-10px;font-size:8px;font-weight:900;letter-spacing:.04em;padding:1px 5px;border-radius:999px;border:1px solid var(--line);background:#1a2335;color:var(--muted2);pointer-events:none}
+.fp-marker-badge.forced{border-color:rgba(245,158,11,.6);color:#f59e0b;background:rgba(245,158,11,.16)}
+.fp-marker-badge.stale{border-color:rgba(148,163,184,.5);color:#cbd5e1}
+.fp-marker.selected .fp-marker-dot{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,140,255,.18),0 6px 18px rgba(0,0,0,.4)}
+.fp-marker-remove{position:absolute;top:-8px;right:-10px;width:20px;height:20px;border-radius:50%;border:1px solid var(--line2);background:#1a2335;color:#fff;font-size:10px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:6;pointer-events:auto}
+.fp-side{width:340px;flex-shrink:0;border-left:1px solid var(--line);background:var(--surface);padding:16px;overflow-y:auto;display:none;flex-direction:column;gap:14px}
+.fp-side.show{display:flex}
+.fp-edit-block{border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);padding:12px;display:flex;flex-direction:column;gap:8px}
+.fp-edit-title{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted2)}
+.fp-side input[type=text],.fp-side input[type=search],.fp-side select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;outline:none}
+.fp-side input:focus,.fp-side select:focus{border-color:var(--blue)}
+.fp-side input[type=color]{width:30px;height:26px;padding:0;border:1px solid var(--line2);border-radius:6px;background:transparent;cursor:pointer;flex-shrink:0}
+.fp-side input[type=file]{max-width:100%;font-size:11px}
+.fp-io-list{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto}
+.fp-io-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:11px}
+.fp-io-row .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.fp-io-row .mini{font-size:9px;color:var(--muted2);font-family:'Geist Mono',monospace}
+.fp-io-row .add{padding:3px 8px;border-radius:6px;border:1px solid var(--line2);background:rgba(29,140,255,.12);color:var(--blue);font-size:10px;font-weight:800;cursor:pointer}
+.fp-io-row .add[disabled]{opacity:.4;cursor:default}
+.fp-placed-list,.fp-shape-list{display:flex;flex-direction:column;gap:6px}
+.fp-placed-row,.fp-shape-row{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.02)}
+.fp-placed-row input,.fp-shape-row input[type=text]{flex:1;min-width:0;padding:4px 6px;font-size:11px}
+.fp-shape-kind{flex:1;font-size:11px;color:var(--muted2);font-weight:700}
+.fp-missing-note{font-size:9px;font-weight:800;color:var(--bad);text-transform:uppercase}
+.fp-placed-row .del,.fp-shape-row .del{border:none;background:none;color:var(--bad);cursor:pointer;font-size:12px}
+.fp-mini-row{display:flex;gap:6px;flex-wrap:wrap}
+.fp-mini-btn{padding:5px 9px;border-radius:7px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font-size:10px;font-weight:800;cursor:pointer}
+.fp-mini-btn.primary{border-color:rgba(29,140,255,.5);background:rgba(29,140,255,.14);color:var(--blue)}
+.fp-mini-btn.danger{border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.08);color:var(--bad)}
+.fp-mini-btn[disabled]{opacity:.4;cursor:default}
+.fp-hint{font-size:10px;color:var(--muted2);line-height:1.4}
+.fp-check-row{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--text)}
+.fp-popover{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;width:min(380px,calc(100% - 24px));background:rgba(13,18,33,.96);border:1px solid var(--line2);border-radius:16px;padding:14px 16px;box-shadow:0 18px 50px rgba(0,0,0,.55);backdrop-filter:blur(12px);display:none}
+.fp-popover.show{display:block}
+.fp-pop-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
+.fp-pop-title{font-size:14px;font-weight:900;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fp-pop-sub{font-size:10px;color:var(--muted2);font-family:'Geist Mono',monospace;margin-top:2px}
+.fp-pop-close{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted2);cursor:pointer;padding:3px 8px}
+.fp-pop-body{display:flex;flex-direction:column;gap:10px}
+.fp-pop-reading{font-size:26px;font-weight:900;color:var(--text)}
+.fp-pop-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fp-pop-btn{padding:9px 14px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text);font-family:'Outfit',sans-serif;font-size:12px;font-weight:800;cursor:pointer}
+.fp-pop-btn.primary{border-color:rgba(29,140,255,.5);background:rgba(29,140,255,.18);color:var(--blue)}
+.fp-pop-btn.active{border-color:rgba(245,200,66,.6);background:rgba(245,200,66,.16);color:#f5c842}
+.fp-pop-btn:disabled{opacity:.5;cursor:wait}
+.fp-pop-btn[disabled]{opacity:.5;cursor:default}
+.fp-pop-msg{font-size:11px;color:var(--warn);min-height:14px}
+.fp-pop-note{font-size:11px;color:var(--muted2);line-height:1.4}
+.fp-pop-note.warn{color:var(--warn)}
+.fp-pop-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px;font-size:10px;color:var(--muted2)}
+.fp-pop-link{color:var(--blue);font-weight:800;text-decoration:none;font-size:11px}
+.fp-pop-badge{font-size:8px;font-weight:900;letter-spacing:.04em;padding:2px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted2)}
+.fp-pop-badge.forced{border-color:rgba(245,158,11,.6);color:#f59e0b;background:rgba(245,158,11,.14)}
+.fp-pop-badge.stale{border-color:rgba(148,163,184,.5);color:#cbd5e1}
+.fp-pop-slider{flex:1;min-width:120px;accent-color:#f5c842}
+.fp-pop-range-val{font-size:11px;font-weight:800;min-width:44px;text-align:right}
+.fp-pop-spark{width:100%;height:44px;display:block;overflow:visible}
+.fp-pop-spark-empty{font-size:10px;color:var(--muted2)}
+.fp-room-pop-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto}
+.fp-room-pop-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);font-family:'Outfit',sans-serif;font-size:11px;font-weight:700;cursor:pointer;text-align:left}
+.fp-room-pop-item:hover{border-color:var(--blue)}
+.fp-room-pop-item .val{margin-left:auto;font-family:'Geist Mono',monospace;font-size:10px;color:var(--muted2)}
+.fp-save-status{font-size:11px;color:var(--muted2)}
+body.kiosk-mode #fpEditBtn,body.kiosk-mode #fpSaveBtn,body.kiosk-mode #fpCancelBtn,body.kiosk-mode #fpUndoBtn,body.kiosk-mode #fpRedoBtn,body.kiosk-mode #fpThemeBtn{display:none!important}
+body.kiosk-mode .fp-side{display:none!important}
+body.kiosk-mode .fp-topbar{padding:8px 14px}
+body.kiosk-mode .fp-scene-bar{padding:6px 14px}
+@media(max-width:900px){
+  .fp-body{flex-direction:column}
+  .fp-side{width:100%;border-left:none;border-top:1px solid var(--line);max-height:45vh}
+  .fp-main{padding:10px}
+  .fp-stage{min-height:52vh}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="sidebar">
+    <div class="brand">
+      <img class="brandLogo" src="/logo.png" alt="ELARIS" onerror="this.style.display='none'">
+      <div class="brandText"><div class="name">ELARIS</div><div class="tagline">Smart Control</div></div>
+    </div>
+    <div class="groupTitle">Main</div>
+    <nav class="nav">
+      <a href="/">&#127968; Dashboard</a>
+      <a href="/floorplan.html" class="active">&#128506;&#65039; Floor Plan</a>
+    </nav>
+    <div id="navContainer"></div>
+    <div class="groupTitle">System</div>
+    <nav class="nav">
+      <a href="/scenes.html">&#127916; Scenes</a>
+      <a href="/history.html">&#128200; History</a>
+      <a href="/settings.html">&#9881;&#65039; Settings</a>
+      <a href="/entities.html">&#128268; Entities</a>
+      <a href="/installer.html" id="installerLink">&#128295; Installer</a>
+      <a href="/modules.html" id="modulesLink">&#129513; Modules</a>
+      <a href="/logs.html">&#128203; Logs</a>
+      <a href="/esphome.html">&#128376; ESPHome</a>
+      <a href="/help.html">&#10067; Help</a>
+      <a href="/admin.html" id="adminLink" style="display:none">Admin</a>
+    </nav>
+  </aside>
+  <div class="overlay" id="overlay" onclick="document.body.classList.remove('sideOpen')"></div>
+  <div class="fp-page">
+    <div class="fp-topbar">
+      <button class="btn" id="menuBtn" style="display:none" onclick="document.body.classList.add('sideOpen')">&#9776;</button>
+      <h1>&#128506;&#65039; Floor Plan</h1>
+      <select id="siteSelect" class="fp-site-select" title="Site" aria-label="Site"></select>
+      <div class="fp-floor-tabs" id="floorTabs"></div>
+      <div class="fp-actions">
+        <span class="fp-save-status" id="fpSaveStatus"></span>
+        <button class="btn" id="fpUndoBtn" style="display:none" onclick="window.__fpUndo()" title="Undo (Ctrl+Z)">&#8630;</button>
+        <button class="btn" id="fpRedoBtn" style="display:none" onclick="window.__fpRedo()" title="Redo (Ctrl+Y)">&#8631;</button>
+        <button class="btn" id="fpLightsOffBtn" style="display:none" onclick="window.__fpLightsOff()">&#128161; Lights off</button>
+        <button class="btn" id="fpEditBtn" style="display:none" onclick="window.__fpStartEdit()">&#9998; Edit layout</button>
+        <button class="btn primary" id="fpSaveBtn" style="display:none" onclick="window.__fpSaveLayout()">Save layout</button>
+        <button class="btn" id="fpCancelBtn" style="display:none" onclick="window.__fpCancelEdit()">Cancel</button>
+        <button class="btn" id="fpKioskBtn" onclick="window.__fpKiosk()" title="Kiosk / wall-panel mode">&#9974; Kiosk</button>
+        <button class="btn" id="themeBtn" onclick="toggleTheme()" title="Toggle theme" style="padding:6px 10px;font-size:15px;line-height:1">&#127769;</button>
+      </div>
+    </div>
+    <div class="fp-scene-bar" id="fpSceneBar" style="display:none"></div>
+    <div class="fp-body">
+      <div class="fp-main">
+        <div class="fp-stage-wrap">
+          <div class="fp-stage" id="fpStage">
+            <div class="fp-world" id="fpWorld">
+              <svg class="fp-lines" id="fpLines" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+              <div class="fp-shapes" id="fpShapes"></div>
+            </div>
+            <div class="fp-stage-title" id="fpTitleOverlay">Floor Plan</div>
+            <div class="fp-empty" id="fpEmpty"><div class="big">&#128506;&#65039;</div><div>No markers on this floor yet.</div><div style="font-size:11px">Use Edit layout to add sensors and outputs from this site.</div></div>
+            <div class="fp-zoom-controls">
+              <button type="button" id="fpZoomOut" title="Zoom out">&#8722;</button>
+              <span id="fpZoomLabel">100%</span>
+              <button type="button" id="fpZoomIn" title="Zoom in">+</button>
+              <button type="button" class="fp-zoom-reset" id="fpZoomReset" title="Reset zoom">Fit</button>
+            </div>
+          </div>
+          <div class="fp-popover" id="fpPopover"></div>
+        </div>
+      </div>
+      <aside class="fp-side" id="fpSide"></aside>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/site-context.js?v=1"></script>
+<script src="/theme.js?v=1"></script>
+<script src="/role-ui.js?v=2"></script>
+<script src="/mobile-nav.js"></script>
+<script src="/kiosk.js?v=1"></script>
+<script src="/js/floorplan_helpers.js?v=2"></script>
+<script src="/js/floorplan.js?v=1"></script>
+</body>
+</html>

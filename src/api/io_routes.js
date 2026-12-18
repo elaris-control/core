@@ -3,6 +3,7 @@
 // Also mounts /api/history/* for site-level history queries.
 const express = require('express');
 const { isNumericHistoryIo, pickHistoryBucket } = require('../history_utils');
+const { DEFAULT_SENSOR_STALE_MS, isPeriodicSensorIO, isStaleTimestamp, isFiniteSensorValue } = require('../sensor_freshness');
 
 function initIoRoutes({ db, engine, access, requireLogin, requireEngineerAccess }) {
   const router = express.Router();
@@ -19,19 +20,26 @@ function initIoRoutes({ db, engine, access, requireLogin, requireEngineerAccess 
     try {
       const rows = db.prepare(`
         SELECT io.*, ds.site_id,
-               (SELECT sv.value FROM device_state sv WHERE sv.device_id=io.device_id AND sv.key=io.group_name||'.'||io.key ORDER BY sv.ts DESC LIMIT 1) AS value
+               (SELECT sv.value FROM device_state sv WHERE sv.device_id=io.device_id AND sv.key=io.group_name||'.'||io.key ORDER BY sv.ts DESC LIMIT 1) AS value,
+               (SELECT sv.ts FROM device_state sv WHERE sv.device_id=io.device_id AND sv.key=io.group_name||'.'||io.key ORDER BY sv.ts DESC LIMIT 1) AS value_ts
         FROM io
         LEFT JOIN device_site ds ON ds.device_id = io.device_id
         WHERE io.pinned = 1 AND COALESCE(io.enabled, 1) = 1
         ORDER BY io.name
       `).all().filter(row => access.canAccessSiteRef(req, access.getDeviceSiteRef(row.device_id)));
+      const now = Date.now();
       // Apply active engine overrides so dashboard shows forced value
       const result = rows.map(row => {
         const ov = engine?.getActiveIOOverride?.(row.id);
         if (ov?.active && ov.value !== '' && ov.value !== undefined) {
-          return { ...row, value: String(ov.value), overridden: true };
+          return { ...row, value: String(ov.value), overridden: true, stale: false, stale_ms: DEFAULT_SENSOR_STALE_MS };
         }
-        return row;
+        const stale = isPeriodicSensorIO(row) && (
+          row.value_ts == null
+          || !isFiniteSensorValue(row.value)
+          || isStaleTimestamp(row.value_ts, now, DEFAULT_SENSOR_STALE_MS)
+        );
+        return { ...row, stale, stale_ms: DEFAULT_SENSOR_STALE_MS };
       });
       res.json({ ok: true, io: result });
     } catch (e) { res.status(500).json({ ok: false, error: String(e?.message || e) }); }
@@ -240,7 +248,7 @@ function initHistoryRoutes({ db, access, requireLogin }) {
       if (!siteRef) return res.status(404).json({ ok: false, error: 'site_not_found' });
       if (!access.canAccessSiteRef(req, siteRef)) return res.status(403).json({ ok: false, error: 'forbidden' });
       const ios = db.prepare(`
-        SELECT io.id, io.key, io.name, io.type, io.unit, io.device_id, io.group_name, io.source, io.port_id, io.bus_id, io.board_profile_id
+        SELECT io.id, io.key, io.name, io.type, io.unit, io.device_id, io.group_name, io.source, io.port_id, io.bus_id, io.board_profile_id, io.ha_config
         FROM io
         JOIN device_site ds ON ds.device_id = io.device_id
         WHERE ds.site_id = ? AND io.enabled = 1
