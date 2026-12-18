@@ -11,7 +11,7 @@ function createFakeDb() {
       if (sql.includes('FROM module_instances mi')) return { all: () => [] };
       if (sql.includes('FROM module_mappings mm')) return { all: () => [] };
       if (sql.includes('SELECT * FROM io WHERE id = ?')) return { get: () => null };
-      if (sql.includes('SELECT value FROM device_state')) return { get: () => null };
+      if (sql.includes('SELECT value, ts FROM device_state')) return { get: () => null };
       if (sql.includes('SELECT mqtt_topic_root FROM esphome_devices')) return { get: () => null };
       if (sql.includes('SELECT value FROM module_settings')) return { get: () => undefined };
       if (sql.includes('INSERT INTO module_settings')) return { run() {} };

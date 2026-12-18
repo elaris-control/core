@@ -3,9 +3,10 @@
 // Each module registers a handler; engine calls it on every sensor update
 
 const { haMetaFromConfig } = require('../integrations/discovery/ha_discovery');
+const { DEFAULT_SENSOR_STALE_MS, isPeriodicSensorIO, isStaleTimestamp, isFiniteSensorValue } = require('../sensor_freshness');
 
 class AutomationEngine {
-  constructor({ db, broadcast }) {
+  constructor({ db, broadcast, sensorStaleMs }) {
     this.db        = db;
     this.broadcast = broadcast;
     this.mqttApi   = null;
@@ -17,6 +18,9 @@ class AutomationEngine {
     this._lastSentState = new Map(); // "deviceId:ioKey" → { value, ts } — prevents flip-flop across all modules
     this._deviceReconnectTs = new Map(); // deviceId → ts of reconnect — 10s stabilization window
     this._startupTs = Date.now();         // startup timestamp — onSensorUpdate blocked for 10s
+    const staleMs = Number(sensorStaleMs);
+    this.sensorStaleMs = Number.isFinite(staleMs) && staleMs > 0 ? staleMs : DEFAULT_SENSOR_STALE_MS;
+    this._staleSensors = new Map(); // "device|group|key" → stale episode record (for single notification)
 
     // Ensure automation_log table exists
     db.exec(`
@@ -78,7 +82,7 @@ class AutomationEngine {
       WHERE mm.instance_id = ?
     `);
     this._getLatestState = db.prepare(`
-      SELECT value FROM device_state
+      SELECT value, ts FROM device_state
       WHERE device_id = ? AND key = ?
       ORDER BY ts DESC LIMIT 1
     `);
@@ -181,29 +185,32 @@ class AutomationEngine {
         return m?.io_id ? engine._getIOById.get(m.io_id) : null;
       },
 
-      // Get latest sensor value (returns float or null)
+      // Get latest sensor value (returns float or null; stale periodic sensors return null)
       value(inputKey) {
         const io = this.io(inputKey);
         if (!io) return null;
         const ov = engine.getActiveIOOverride(io.id);
         if (ov && ov.active) { const v = parseFloat(ov.value); return isNaN(v) ? null : v; }
-        const stateKey = io.group_name ? `${io.group_name}.${io.key}` : io.key;
-        const row = engine._getLatestState.get(io.device_id, stateKey) || engine._getLatestState.get(io.device_id, io.key);
+        const info = engine._sensorStateInfo(io, Date.now());
+        if (info.stale) { engine._notifySensorStale(io, info); return null; }
+        engine._markSensorFresh(io);
+        const row = info.row;
         if (!row) return null;
         const v = parseFloat(row.value);
         return isNaN(v) ? null : v;
       },
 
-      // Get raw string state (e.g. "ON"/"OFF")
+      // Get raw string state (e.g. "ON"/"OFF"; stale periodic sensors return null)
       state(inputKey) {
         if (this._stateOverrides && this._stateOverrides[inputKey] != null) return this._stateOverrides[inputKey];
         const io = this.io(inputKey);
         if (!io) return null;
         const ov = engine.getActiveIOOverride(io.id);
         if (ov && ov.active) return String(ov.value);
-        const stateKey = io.group_name ? `${io.group_name}.${io.key}` : io.key;
-        const row = engine._getLatestState.get(io.device_id, stateKey) || engine._getLatestState.get(io.device_id, io.key);
-        return row?.value ?? null;
+        const info = engine._sensorStateInfo(io, Date.now());
+        if (info.stale) { engine._notifySensorStale(io, info); return null; }
+        engine._markSensorFresh(io);
+        return info.row?.value ?? null;
       },
 
       // Get setting with default
@@ -270,6 +277,197 @@ class AutomationEngine {
   isOutputIO(io) {
     const type = this._typeName(io);
     return new Set(["DO", "AO", "RELAY", "DIMMER", "OUTPUT", "DIGITAL_OUTPUT", "ANALOG_OUTPUT", "ANALOG_OUT"]).has(type);
+  }
+
+  _sensorStateKey(io) {
+    return io && io.group_name ? `${io.group_name}.${io.key}` : (io?.key || '');
+  }
+
+  _latestStateForIO(io) {
+    if (!io) return null;
+    const stateKey = this._sensorStateKey(io);
+    return this._getLatestState.get(io.device_id, stateKey)
+      || this._getLatestState.get(io.device_id, io.key)
+      || null;
+  }
+
+  _sensorStateInfo(io, now = Date.now()) {
+    const row = this._latestStateForIO(io);
+    const periodic = isPeriodicSensorIO(io);
+    if (!periodic) return { stale: false, row, ts: null, age_ms: null, missing: !row, reason: null };
+    if (!row) return { stale: true, row: null, ts: null, age_ms: null, missing: true, reason: 'missing' };
+    const ts = Number(row.ts);
+    const hasTs = Number.isFinite(ts) && ts > 0;
+    const ageMs = hasTs ? Math.max(0, Number(now) - ts) : null;
+    if (!isFiniteSensorValue(row.value)) {
+      return { stale: true, row, ts: hasTs ? ts : null, age_ms: ageMs, missing: false, reason: 'invalid_value' };
+    }
+    if (!hasTs) return { stale: false, row, ts: null, age_ms: null, missing: false, reason: null };
+    const stale = isStaleTimestamp(ts, now, this.sensorStaleMs);
+    return {
+      stale,
+      row,
+      ts,
+      age_ms: ageMs,
+      missing: false,
+      reason: stale ? 'age' : null,
+    };
+  }
+
+  _staleSensorKey(io) {
+    return `${io?.device_id || ''}|${io?.group_name || ''}|${io?.key || ''}`;
+  }
+
+  _staleReasonText(info) {
+    const limitS = Math.round(this.sensorStaleMs / 1000);
+    const reason = info?.reason || (info?.missing ? 'missing' : 'age');
+    if (reason === 'invalid_value') {
+      const raw = info?.row ? String(info.row.value ?? '') : '';
+      return `invalid reading "${raw || 'empty'}"`;
+    }
+    if (info?.missing) return 'no reading yet';
+    if (info && Number.isFinite(Number(info.age_ms))) {
+      return `${Math.round(Number(info.age_ms) / 1000)}s old (limit ${limitS}s)`;
+    }
+    return 'stale';
+  }
+
+  _isSafeStateOutput(io) {
+    if (!io) return false;
+    if (this.isOutputIO(io)) return true;
+    return new Set(['SWITCH', 'LIGHT', 'FAN', 'VALVE', 'PUMP']).has(this._typeName(io));
+  }
+
+  _applySensorSafeState(instance, mappings, staleIo, info) {
+    const applied = [];
+    if (!instance || !Array.isArray(mappings)) return applied;
+    const staleText = this._staleReasonText(info);
+    for (const m of mappings) {
+      if (!m || !m.io_id) continue;
+      let out = null;
+      try { out = this._getIOById.get(m.io_id); } catch (_) {}
+      if (!out || !this._isSafeStateOutput(out)) continue;
+      const ov = this.getActiveIOOverride(out.id);
+      if (ov && ov.active) continue; // explicit manual override wins
+      const haMeta = haMetaFromConfig(out.ha_config);
+      if (haMeta && haMeta.edge) continue;
+      const safeValue = this._defaultAutoValueForOutput(out);
+      const row = this._latestStateForIO(out);
+      if (row) {
+        const curNorm = this._normalizeOverrideValue(out, row.value);
+        const safeNorm = this._normalizeOverrideValue(out, safeValue);
+        if (curNorm === safeNorm) continue;
+      }
+      const reason = `Sensor stale fail-safe (${staleIo.device_id}/${staleIo.key}: ${staleText}) — safe state`;
+      const res = this.sendCommand(instance, m.input_key, safeValue, reason, { action: 'SENSOR_STALE_SAFE_OFF' });
+      if (res && res.ok && !res.skipped) {
+        applied.push(`${out.key}=${res.value != null ? res.value : safeValue}`);
+      }
+    }
+    return applied;
+  }
+
+  _notifySensorStale(io, info, safeApplied) {
+    if (!io) return;
+    const mapKey = this._staleSensorKey(io);
+    const existing = this._staleSensors.get(mapKey);
+    const now = Date.now();
+    const ageMs = info && Number.isFinite(Number(info.age_ms)) ? Number(info.age_ms) : null;
+    if (existing) {
+      existing.last_checked_at = now;
+      if (ageMs != null) existing.age_ms = ageMs;
+      return;
+    }
+    const stateKey = this._sensorStateKey(io);
+    const record = {
+      device_id: io.device_id || null,
+      key: io.key || null,
+      state_key: stateKey,
+      since: now,
+      last_checked_at: now,
+      age_ms: ageMs,
+      missing: !!(info && info.missing),
+      reason: info?.reason || (info?.missing ? 'missing' : 'age'),
+      last_value: info && info.row ? info.row.value : null,
+    };
+    this._staleSensors.set(mapKey, record);
+
+    const reasonText = this._staleReasonText(info);
+    const lastText = record.last_value != null && record.last_value !== '' ? String(record.last_value) : 'none';
+    const title = `⚠️ Sensor stale: ${io.device_id}/${io.key}`;
+    let body = `${reasonText}. Modules using this sensor are paused (fail-safe). Last value: ${lastText}`;
+    if (Array.isArray(safeApplied) && safeApplied.length) {
+      record.safe_outputs = safeApplied.slice();
+      body = body.replace(/\.?$/, '.');
+      body += ` Safe state: ${safeApplied.join(', ')}.`;
+    }
+    try {
+      if (typeof this.notify === 'function') {
+        this.notify({
+          title,
+          body,
+          level: 'warning',
+          tag: `sensor_stale_${io.device_id}_${io.key}`,
+          cooldown_s: 300,
+        });
+      }
+    } catch (_) {}
+    let siteId = null;
+    try {
+      const siteRow = this.db.prepare('SELECT site_id FROM device_site WHERE device_id=? LIMIT 1').get(io.device_id);
+      if (siteRow && Number.isFinite(Number(siteRow.site_id))) siteId = Number(siteRow.site_id);
+    } catch (_) {}
+    record.site_id = siteId;
+    try {
+      this.broadcast && this.broadcast({
+        type: 'sensor_stale',
+        stale: true,
+        device_id: io.device_id || null,
+        deviceId: io.device_id || null,
+        site_id: siteId,
+        siteId,
+        key: io.key || null,
+        state_key: stateKey,
+        age_ms: ageMs,
+        missing: record.missing,
+        title,
+        body,
+        ts: now,
+      });
+    } catch (_) {}
+    console.warn(`[ENGINE] ${title} — ${body}`);
+  }
+
+  _markSensorFresh(io) {
+    if (!io || !isPeriodicSensorIO(io)) return;
+    const mapKey = this._staleSensorKey(io);
+    const previous = this._staleSensors.get(mapKey);
+    if (!previous) return;
+    this._staleSensors.delete(mapKey);
+    let siteId = previous.site_id != null ? previous.site_id : null;
+    if (siteId == null) {
+      try {
+        const siteRow = this.db.prepare('SELECT site_id FROM device_site WHERE device_id=? LIMIT 1').get(io.device_id);
+        if (siteRow && Number.isFinite(Number(siteRow.site_id))) siteId = Number(siteRow.site_id);
+      } catch (_) {}
+    }
+    try {
+      this.broadcast && this.broadcast({
+        type: 'sensor_stale',
+        stale: false,
+        device_id: io.device_id || null,
+        deviceId: io.device_id || null,
+        site_id: siteId,
+        siteId,
+        key: io.key || null,
+        state_key: this._sensorStateKey(io),
+        ts: Date.now(),
+      });
+    } catch (_) {}
+  }
+
+  getStaleSensors() {
+    return Array.from(this._staleSensors.values()).map((entry) => ({ ...entry }));
   }
 
   _normalizeOverrideValue(io, value) {
@@ -738,6 +936,26 @@ class AutomationEngine {
 
     try {
       const ctx = this.makeCtx(instance);
+
+      // Fail-safe: if any mapped periodic sensor is stale/missing (no fresh reading
+      // within sensorStaleMs), skip the whole module evaluation so it cannot act on
+      // old values. Manual IO overrides still count as fresh operator input.
+      const sensorNow = Date.now();
+      for (const m of ctx.mappings) {
+        if (!m || !m.io_id) continue;
+        let io = null;
+        try { io = this._getIOById.get(m.io_id); } catch (_) {}
+        if (!io || !isPeriodicSensorIO(io)) continue;
+        const ov = this.getActiveIOOverride(io.id);
+        if (ov && ov.active) continue;
+        const info = this._sensorStateInfo(io, sensorNow);
+        if (info.stale) {
+          const safeApplied = this._applySensorSafeState(instance, ctx.mappings, io, info);
+          this._notifySensorStale(io, info, safeApplied);
+          return;
+        }
+        this._markSensorFresh(io);
+      }
 
       // Skip evaluation if any mapped relay/DO output has unknown state
       // (common after MQTT reconnect / ESP reboot — prevents false flip-flop)

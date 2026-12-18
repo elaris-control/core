@@ -276,6 +276,8 @@ body {
 
 .miniPill { display: inline-flex; width: fit-content; padding: 3px 8px; font-size: 10px; font-weight: 700; border: 1px solid var(--line); background: rgba(29,140,255,.08); color: #5eb3ff; border-radius: 999px; letter-spacing: .5px; }
 .valuePill { font-weight: 800; font-size: 13px; font-family: 'Geist Mono', monospace; color: var(--text); padding: 5px 12px; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.valuePill.stale { color: #f59e0b; border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.10); }
+.sum-status.stale { color: #f59e0b; }
 
 /* RELAY TOGGLE */
 .tgl {

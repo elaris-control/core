@@ -113,8 +113,15 @@ function renderIO(){
         b.textContent=on?'ON':'OFF'; right.appendChild(b);
       }
     }else{
-      const b=document.createElement('span'); b.className='pill valuePill'; const u=item.unit?String(item.unit):'';
-      b.textContent=val==null?'\u2014':u?String(val)+u:String(val); right.appendChild(b);
+      const invalid=val!=null&&(/^[+-]?nan$/i.test(String(val).trim())||/^[+-]?inf(inity)?$/i.test(String(val).trim()));
+      const stale=isSensorStale(kf)||invalid;
+      const b=document.createElement('span'); b.className='pill valuePill'+(stale?' stale':''); const u=item.unit?String(item.unit):'';
+      const base=val==null?'\u2014':u?String(val)+u:String(val);
+      b.textContent=base+(stale?' \u00b7 STALE':'');
+      const seen=sensorLastSeen.get(kf);
+      if(stale&&seen){ b.title='Last updated '+new Date(seen).toLocaleString(); }
+      else if(stale){ b.title='Invalid sensor reading'; }
+      right.appendChild(b);
     }
     const ed=document.createElement('button'); ed.className='iconBtn editBtn'; ed.textContent='\u270e'; ed.onclick=()=>openEdit(item); right.appendChild(ed);
     row.append(left,right); list.appendChild(row);
@@ -123,7 +130,9 @@ function renderIO(){
 async function loadDeviceIOAndState(){
   if(!state.deviceId){ state.io=[]; state.deviceState=new Map(); renderIO(); return; }
   const [io,st]=await Promise.all([api('/devices/'+state.deviceId+'/io'),api('/devices/'+state.deviceId+'/state')]);
-  state.io=io.io||[]; state.deviceState=new Map((st.state||[]).map(r=>[r.key,r.value])); state.lastUpdate=Date.now();
+  state.io=io.io||[]; state.deviceState=new Map(); sensorLastSeen.clear();
+  for(const r of (st.state||[])){ state.deviceState.set(r.key,r.value); if(r.ts) markSensorSeen(r.key,r.ts); }
+  state.lastUpdate=Date.now();
   for(const k of state.deviceState.keys()){ if(k.startsWith('state.')){ const rk=k.split('.')[1]; if(rk) clearPending(state.deviceId,rk); } }
   renderIO();
 }
@@ -146,8 +155,12 @@ async function sendRelay(key,val){
 
 // WS
 const sensorLastSeen=new Map();
-const STALE_MS=5*60*1000;
-function markSensorSeen(k,ts){ sensorLastSeen.set(k,ts||Date.now()); }
+const STALE_MS=120*1000;
+function markSensorSeen(k,ts){
+  let n=typeof ts==='number'?ts:Date.parse(ts);
+  if(!Number.isFinite(n)||n<=0) n=Date.now();
+  sensorLastSeen.set(k,n);
+}
 function isSensorStale(k){ const t=sensorLastSeen.get(k); return t?(Date.now()-t)>STALE_MS:false; }
 
 let _wsRetryTimer=null,_wsRetryIn=0;
@@ -188,6 +201,9 @@ function connectWS(){
           if(msg.key.startsWith('state.')){ const rk=msg.key.split('.')[1]; if(rk) clearPending(state.deviceId,rk); }
           renderIO();
         }
+      }
+      if(msg.type==='sensor_stale' && msg.stale){
+        toast('\u26a0 Sensor stale: '+String(msg.device_id||'')+'/'+String(msg.key||'')+' \u2014 modules paused');
       }
       if(msg.type==='scene_activated') loadScenesWidget();
     };
@@ -892,10 +908,13 @@ async function loadPinnedSensors(){
       else if((type==='ao'||type==='dimmer'||type==='analog_out'||type==='pwm'||ioKey.indexOf('ao_')===0) && !unit && val!=='\u2014' && Number.isFinite(Number(val))) unit='%';
       var accent = (type==='relay'||type==='do') ? '#f59e0b' : ((type==='ao'||type==='dimmer'||type==='analog_out'||type==='pwm'||ioKey.indexOf('ao_')===0) ? '#f5c842' : '#22d97a');
       var fullName=io.name||io.key||('IO #'+io.id);
+      var stale=!!io.stale;
+      var staleSuffix=stale?' \u00b7 STALE':'';
+      var staleTitle=stale&&io.value_ts?(' title="Last updated '+escapeHTML(new Date(io.value_ts).toLocaleString())+'"'):'';
       html+='<div class="sum-card sensor-card" title="'+escapeHTML(fullName)+'" style="border-left:3px solid '+accent+'88">';
       html+='<span class="sum-icon">'+icon+'</span>';
       html+='<span class="sum-info"><div class="sum-name" title="'+escapeHTML(fullName)+'">'+escapeHTML(fullName)+'</div>';
-      html+='<div class="sum-status" id="pv-'+io.id+'">'+escapeHTML(val)+escapeHTML(unit)+'</div></span></div>';
+      html+='<div class="sum-status'+(stale?' stale':'')+'" id="pv-'+io.id+'"'+staleTitle+'>'+escapeHTML(val)+escapeHTML(unit)+staleSuffix+'</div></span></div>';
     });
     el.innerHTML=html;
   }catch(e){
@@ -1070,6 +1089,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     setInterval(loadPinnedPagesWidget,60*1000);
     setInterval(loadSummaryCards,60*1000);
     setInterval(loadPinnedSensors,15*1000);
+    setInterval(()=>{ if(state.deviceId) renderIO(); },30*1000);
   }catch(e){
     console.error('[ELARIS] Boot error:',e);
     const t=$('toast'); if(t) t.textContent='Init error: '+e.message;
