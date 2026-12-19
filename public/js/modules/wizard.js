@@ -670,6 +670,7 @@ function renderInstanceCard(inst) {
           <button class="btn btn-sm btn-danger" onclick="deleteInstance(${Number(inst.id)},${escapeHTML(JSON.stringify(String(inst.name || '')))})">\u2715</button>
         </div>
       </div>
+      <div id="stale_${inst.id}"></div>
       <div class="map-list" id="maps_${inst.id}">${mapRows}</div>
       <div id="sp_${inst.id}"><div style="color:var(--muted);font-size:11px;padding:6px 0">Loading\u2026</div></div>
       <div id="log_${inst.id}"></div>
@@ -731,10 +732,27 @@ function renderInstances() {
   filtered.forEach(inst => enrichCard(inst));
 }
 
+function renderInstanceStaleBanner(inst, stale) {
+  const el = document.getElementById(`stale_${inst.id}`);
+  if (!el) return;
+  if (stale && window.ElarisStaleBanner && typeof window.ElarisStaleBanner.html === 'function') {
+    el.innerHTML = window.ElarisStaleBanner.html(stale);
+  } else {
+    el.innerHTML = '';
+  }
+}
+
 async function enrichCard(inst) {
   const def = inst.definition;
-  if (!def?.setpoints?.length && !ModuleRegistry[inst.module_id]?.enrichCard) {
-    document.getElementById(`sp_${inst.id}`).innerHTML = "";
+  let live = null;
+  try { live = await api(`/automation/status/${inst.id}`); } catch {}
+  inst._liveStatus = live;
+  renderInstanceStaleBanner(inst, live && live.sensor_stale);
+
+  const spEl = document.getElementById(`sp_${inst.id}`);
+  const hasCustomPanel = !!ModuleRegistry[inst.module_id]?.enrichCard;
+  if (!def?.setpoints?.length && !hasCustomPanel) {
+    if (spEl) spEl.innerHTML = "";
     return;
   }
 
@@ -744,12 +762,7 @@ async function enrichCard(inst) {
     settings = d.settings || d.setpoints || {};
   } catch {}
 
-  const spEl = document.getElementById(`sp_${inst.id}`);
   if (!spEl) return;
-
-  try {
-    inst._liveStatus = await api(`/automation/status/${inst.id}`);
-  } catch {}
   if (inst.module_id === 'solar') {
     try { inst._liveStatus = await api(`/automation/solar/${inst.id}/status`); } catch {}
   }
@@ -764,52 +777,7 @@ async function enrichCard(inst) {
     const mappedKeys = new Set(
       (inst.mappings || []).filter(m => m.io_id).map(m => m.input_key)
     );
-
-    const groups = def.groups;
-    let innerHTML = "";
-
-    if (groups?.length) {
-      innerHTML = groups.map(grp => {
-        if (grp.requires && !mappedKeys.has(grp.requires)) return "";
-        if (Array.isArray(grp.requiresAny) && grp.requiresAny.length && !grp.requiresAny.some(k => mappedKeys.has(k))) return "";
-        if (grp.requires_absent && mappedKeys.has(grp.requires_absent)) return "";
-        const zoneMatch = grp.id.match(/^zone_(\d+)$/);
-        if (zoneMatch) {
-          const zn = zoneMatch[1];
-          const zoneKeys = [`zone_${zn}_temp`, `zone_${zn}_call`, `zone_${zn}_output`, `zone_${zn}_pump`];
-          if (!zoneKeys.some(k => mappedKeys.has(k))) return "";
-        }
-        const sps = def.setpoints.filter(sp => {
-          if ((sp.group || "basic") !== grp.id) return false;
-          const spZoneMatch = sp.key.match(/^zone_(\d+)_/);
-          if (spZoneMatch) {
-            const zn = spZoneMatch[1];
-            const zoneKeys = [`zone_${zn}_temp`, `zone_${zn}_call`, `zone_${zn}_output`, `zone_${zn}_pump`];
-            if (!zoneKeys.some(k => mappedKeys.has(k))) return false;
-          }
-          return true;
-        });
-        if (!sps.length) return "";
-        const rows = sps.map(sp => renderSetpointRow(inst.id, sp, settings)).join("");
-        return `
-          <details class="sp-group" ${grp.open ? "open" : ""}>
-            <summary>${escapeHTML(grp.label || grp.id || 'Group')}</summary>
-            ${rows}
-          </details>`;
-      }).filter(Boolean).join("");
-    } else {
-      const visibleSetpoints = def.setpoints.filter(sp => {
-        const spZoneMatch = sp.key.match(/^zone_(\d+)_/);
-        if (spZoneMatch) {
-          const zn = spZoneMatch[1];
-          const zoneKeys = [`zone_${zn}_temp`, `zone_${zn}_call`, `zone_${zn}_output`, `zone_${zn}_pump`];
-          return zoneKeys.some(k => mappedKeys.has(k));
-        }
-        return true;
-      });
-      innerHTML = visibleSetpoints.map(sp => renderSetpointRow(inst.id, sp, settings)).join("");
-    }
-
+    const innerHTML = renderSetpointSectionsHtml(inst, def, settings, mappedKeys);
     const summaryHtml = ModuleRegistry[inst.module_id]?.renderSummary?.(inst, settings, inst._liveStatus) || '';
     spEl.innerHTML = `
       <div class="sp-panel">
@@ -852,6 +820,43 @@ async function enrichCard(inst) {
 
 function renderBadge(text, color, border) {
   return `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.04);border:1px solid ${border || 'var(--line)'};border-radius:999px;padding:3px 8px;font-size:10px;font-weight:700;color:${color || 'var(--text)'}">${escapeHTML(String(text ?? ''))}</span>`;
+}
+
+window._spAdvOpen = window._spAdvOpen || {};
+window._spAdvToggle = function(instId, el) {
+  if (!window._spAdvOpen) window._spAdvOpen = {};
+  window._spAdvOpen[String(instId)] = !!(el && el.open);
+};
+
+function renderSetpointSectionsHtml(inst, def, settings, mappedKeys) {
+  const instId = inst && inst.id != null ? inst.id : 0;
+  const sections = typeof buildSetpointSections === 'function'
+    ? buildSetpointSections(def, mappedKeys)
+    : { basicGroups: [], advancedGroups: [], basicCount: 0, advancedCount: 0 };
+  const renderRows = (group) => group.setpoints.map((sp) => renderSetpointRow(instId, sp, settings)).join('');
+  const basicGroups = sections.basicGroups || [];
+  const advGroups = sections.advancedGroups || [];
+  const showBasicTitles = basicGroups.length > 1;
+  let html = basicGroups.map((grp) => {
+    const title = showBasicTitles && grp.label
+      ? `<div class="sp-basic-group-title">${escapeHTML(grp.label)}</div>`
+      : '';
+    return `<div class="sp-basic-group">${title}${renderRows(grp)}</div>`;
+  }).join('');
+  if (sections.advancedCount > 0 && advGroups.length) {
+    const advHtml = advGroups.map((grp) => {
+      const title = grp.label ? `<div class="sp-adv-group-title">${escapeHTML(grp.label)}</div>` : '';
+      return `<div class="sp-adv-group">${title}${renderRows(grp)}</div>`;
+    }).join('');
+    const key = String(instId);
+    const jsKey = key.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const openAttr = window._spAdvOpen && window._spAdvOpen[key] ? ' open' : '';
+    html += `<details class="sp-advanced"${openAttr} ontoggle="if(window._spAdvToggle)window._spAdvToggle('${jsKey}',this)">`
+      + `<summary><span class="sp-adv-caret" aria-hidden="true">\u25B8</span><span>Advanced</span><span class="sp-adv-count">${sections.advancedCount}</span></summary>`
+      + `<div class="sp-adv-body">${advHtml}</div>`
+      + `</details>`;
+  }
+  return html;
 }
 
 function renderSetpointRow(instId, sp, settings) {

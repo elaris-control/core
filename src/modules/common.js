@@ -8,6 +8,7 @@ const TEST_MODE_SETPOINT = Object.freeze({
   type: 'select',
   default: '0',
   options: ['0', '1'],
+  advanced: true,
   help: 'Logic runs normally but real outputs are intercepted by the engine.'
 });
 

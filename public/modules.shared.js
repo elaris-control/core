@@ -222,6 +222,104 @@ function formatActionLabel(action) {
   return pretty.join(' • ');
 }
 
+// Advanced settings layout helpers (shared by module cards)
+const SETPOINT_BASIC_GROUPS = new Set(['basic', 'general']);
+
+function setpointGroupEntry(def, groupId) {
+  if (!groupId || !def || !Array.isArray(def.groups)) return null;
+  return def.groups.find((g) => String(g && g.id) === String(groupId)) || null;
+}
+
+function isSetpointAdvanced(def, sp) {
+  if (!sp) return false;
+  if (sp.advanced === true) return true;
+  if (sp.advanced === false) return false;
+  const gid = sp.group != null ? String(sp.group) : '';
+  const grp = setpointGroupEntry(def, gid);
+  if (grp) {
+    if (grp.advanced === true) return true;
+    if (grp.advanced === false) return false;
+    if (grp.open === true) return false;
+    if (grp.open === false) return true;
+  }
+  return false;
+}
+
+function setpointGroupVisible(grp, mapped) {
+  if (!grp) return true;
+  if (grp.requires && !mapped.has(String(grp.requires))) return false;
+  if (Array.isArray(grp.requiresAny) && grp.requiresAny.length && !grp.requiresAny.some((k) => mapped.has(String(k)))) return false;
+  if (grp.requires_absent && mapped.has(String(grp.requires_absent))) return false;
+  const zoneMatch = String(grp.id || '').match(/^zone_(\d+)$/);
+  if (zoneMatch) {
+    const zn = zoneMatch[1];
+    const zoneKeys = [`zone_${zn}_temp`, `zone_${zn}_call`, `zone_${zn}_output`, `zone_${zn}_pump`];
+    if (!zoneKeys.some((k) => mapped.has(k))) return false;
+  }
+  return true;
+}
+
+function setpointZoneVisible(def, sp, mapped) {
+  const zoneMatch = String((sp && sp.key) || '').match(/^zone_(\d+)_/);
+  if (!zoneMatch) return true;
+  const zn = zoneMatch[1];
+  const zoneKeys = [`zone_${zn}_temp`, `zone_${zn}_call`, `zone_${zn}_output`, `zone_${zn}_pump`];
+  const defInputKeys = new Set((Array.isArray(def && def.inputs) ? def.inputs : []).map((i) => String(i && i.key)));
+  if (!zoneKeys.some((k) => defInputKeys.has(k))) return true;
+  return zoneKeys.some((k) => mapped.has(k));
+}
+
+function buildSetpointSections(def, mappedKeys) {
+  const source = mappedKeys && !Array.isArray(mappedKeys) && typeof mappedKeys[Symbol.iterator] === 'function'
+    ? Array.from(mappedKeys)
+    : (Array.isArray(mappedKeys) ? mappedKeys : []);
+  const mapped = new Set(source.map(String));
+  const setpoints = Array.isArray(def && def.setpoints) ? def.setpoints : [];
+  const basic = new Map();
+  const advanced = new Map();
+  let basicCount = 0;
+  let advancedCount = 0;
+
+  const pushEntry = (bucket, gid, label, sp) => {
+    if (!bucket.has(gid)) bucket.set(gid, { id: gid, label, setpoints: [] });
+    bucket.get(gid).setpoints.push(sp);
+  };
+
+  for (const sp of setpoints) {
+    if (!sp || sp.key == null) continue;
+    const gid = sp.group != null && String(sp.group).trim() !== '' ? String(sp.group) : '';
+    const grp = setpointGroupEntry(def, gid);
+    if (!setpointGroupVisible(grp, mapped)) continue;
+    if (!setpointZoneVisible(def, sp, mapped)) continue;
+
+    const adv = isSetpointAdvanced(def, sp);
+    let label = '';
+    if (grp) {
+      label = String(grp.label || grp.id || '');
+    } else if (gid && !SETPOINT_BASIC_GROUPS.has(gid.toLowerCase())) {
+      label = gid;
+    }
+    const bucketKey = label ? gid : '';
+    if (adv) {
+      pushEntry(advanced, bucketKey, label, sp);
+      advancedCount += 1;
+    } else {
+      pushEntry(basic, bucketKey, label, sp);
+      basicCount += 1;
+    }
+  }
+
+  let basicGroups = Array.from(basic.values());
+  let advancedGroups = Array.from(advanced.values());
+  if (!basicCount && advancedCount) {
+    basicGroups = advancedGroups;
+    advancedGroups = [];
+    basicCount = advancedCount;
+    advancedCount = 0;
+  }
+  return { basicGroups, advancedGroups, basicCount, advancedCount, total: basicCount + advancedCount };
+}
+
 function formatReasonLabel(reason) {
   const raw = String(reason || '').trim();
   if (!raw) return 'No details';

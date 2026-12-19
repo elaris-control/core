@@ -123,8 +123,8 @@ const DIMMING_LIGHTING_MODULE = {
   ],
   setpoints: [
     { key: 'step',                  label: 'Step',                  type: 'number', default: 10,  min: 1, max: 100, step: 1, unit: '%', help: 'Level change per Up/Down press.' },
-    { key: 'double_tap_up_level',   label: 'Double-tap Up level',   type: 'number', default: 100, min: 0, max: 100, step: 5, unit: '%', help: 'Level set when Up button is double-tapped (< 500ms).' },
-    { key: 'double_tap_down_level', label: 'Double-tap Down level', type: 'number', default: 0,   min: 0, max: 100, step: 5, unit: '%', help: 'Level set when Down button is double-tapped (< 500ms).' },
+    { key: 'double_tap_up_level',   label: 'Double-tap Up level',   type: 'number', default: 100, min: 0, max: 100, step: 5, unit: '%', advanced: true, help: 'Level set when Up button is double-tapped (< 500ms).' },
+    { key: 'double_tap_down_level', label: 'Double-tap Down level', type: 'number', default: 0,   min: 0, max: 100, step: 5, unit: '%', advanced: true, help: 'Level set when Down button is double-tapped (< 500ms).' },
     { key: 'test_mode',             label: 'Test mode (dry run)',   type: 'select', options: ['0', '1'], default: '0', help: 'Logic runs but no real outputs are sent.' },
   ],
 };

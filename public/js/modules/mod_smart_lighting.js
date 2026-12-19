@@ -187,30 +187,12 @@ registerModule('smart_lighting', {
       if (sleepOn) featureHtml += renderBadge('SLEEP', '#6366f1', 'rgba(99,102,241,.3)') + ' ';
     }
 
-    // Render setpoints using the shared setpoint row renderer
+    // Render setpoints using the shared Basic / Advanced layout
     const def = inst.definition;
     let setpointsHtml = '';
     if (def?.setpoints?.length) {
-      const dimmerOptions = getSmartLightingDimmerOptions(inst);
-      setpointsHtml = '<details class="sp-group" style="margin-top:10px"><summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase">⚙️ Settings</summary>';
-      def.setpoints.forEach(sp => {
-        const val = settings[sp.key] ?? sp.default ?? '';
-        const help = sp.help ? `<div class="sp-help" style="font-size:10px;color:var(--muted);margin-top:2px">${escapeHTML(sp.help)}</div>` : '';
-        if (sp.type === 'select') {
-          const options = (sp.options || []).map(o => typeof o === 'object' ? o : { value: o, label: o });
-          setpointsHtml += `<div class="sp-row"><span class="sp-label">${escapeHTML(sp.label)}</span><div class="sp-ctrl"><select class="sp-select" id="sp_${inst.id}_${sp.key}" onchange="saveSP(${inst.id},'${sp.key}',this.value)">${options.map(o => `<option value="${escapeHTML(String(o.value))}" ${String(val) === String(o.value) ? 'selected' : ''}>${escapeHTML(o.label)}</option>`).join('')}</select></div>${help}</div>`;
-        } else if (sp.type === 'time') {
-          setpointsHtml += `<div class="sp-row"><span class="sp-label">${escapeHTML(sp.label)}</span><div class="sp-ctrl"><input type="time" class="sp-input" style="width:85px" id="sp_${inst.id}_${sp.key}" value="${escapeHTML(String(val))}" onchange="saveSP(${inst.id},'${sp.key}',this.value)"></div>${help}</div>`;
-        } else if (sp.type === 'text' && (sp.key === 'sunrise_output' || sp.key === 'sleep_output')) {
-          const options = [{ value: '', label: 'Select dimmer output' }, ...dimmerOptions];
-          setpointsHtml += `<div class="sp-row"><span class="sp-label">${escapeHTML(sp.label)}</span><div class="sp-ctrl"><select class="sp-select" id="sp_${inst.id}_${sp.key}" onchange="saveSP(${inst.id},'${sp.key}',this.value)">${options.map(o => `<option value="${escapeHTML(String(o.value))}" ${String(val) === String(o.value) ? 'selected' : ''}>${escapeHTML(o.label)}</option>`).join('')}</select></div>${help}</div>`;
-        } else if (sp.type === 'text') {
-          setpointsHtml += `<div class="sp-row"><span class="sp-label">${escapeHTML(sp.label)}</span><div class="sp-ctrl"><input class="sp-input" type="text" id="sp_${inst.id}_${sp.key}" value="${escapeHTML(String(val))}"><button class="btn btn-xs sp-btn" onclick="saveSP(${inst.id},'${sp.key}',document.getElementById('sp_${inst.id}_${sp.key}').value)">Save</button></div>${help}</div>`;
-        } else {
-          setpointsHtml += `<div class="sp-row"><span class="sp-label">${escapeHTML(sp.label)}</span><div class="sp-ctrl"><input class="sp-input" type="number" step="${escapeHTML(String(sp.step || 1))}" id="sp_${inst.id}_${sp.key}" value="${escapeHTML(String(val))}"><span class="sp-unit">${escapeHTML(sp.unit || '')}</span><button class="btn btn-xs sp-btn" onclick="saveSP(${inst.id},'${sp.key}',document.getElementById('sp_${inst.id}_${sp.key}').value)">Save</button></div>${help}</div>`;
-        }
-      });
-      setpointsHtml += '</details>';
+      const mappedKeys = new Set((inst.mappings || []).filter(m => m.io_id).map(m => m.input_key));
+      setpointsHtml = renderSetpointSectionsHtml(inst, def, settings, mappedKeys);
       setpointsHtml += renderSmartLightingAdaptiveEditor(inst, settings);
       setpointsHtml += renderSmartLightingFollowMeEditor(inst, settings);
     }

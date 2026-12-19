@@ -266,13 +266,13 @@ for (let n = 1; n <= MAX_ZONES; n++) {
 const zoneSetpoints = [];
 for (let n = 1; n <= MAX_ZONES; n++) {
   zoneSetpoints.push(
-    { group: 'Zones', key: `zone_${n}_name`,       label: `Zone ${n} Name`,        type: 'text',   default: '',
+    { group: `zone_${n}`, key: `zone_${n}_name`,       label: `Zone ${n} Name`,        type: 'text',   default: '',
       help: `Custom display name for zone ${n} (e.g. "Living Room").` },
-    { group: 'Zones', key: `zone_${n}_setpoint`,   label: `Zone ${n} Setpoint`,    type: 'number', unit: '°C', step: 0.5, default: null,
+    { group: `zone_${n}`, key: `zone_${n}_setpoint`,   label: `Zone ${n} Setpoint`,    type: 'number', unit: '°C', step: 0.5, default: null,
       help: `Override global setpoint for zone ${n}. Leave empty to use global.` },
-    { group: 'Zones', key: `zone_${n}_hysteresis`, label: `Zone ${n} Hysteresis`,  type: 'number', unit: '°C', step: 0.1, default: null,
+    { group: `zone_${n}`, key: `zone_${n}_hysteresis`, label: `Zone ${n} Hysteresis`,  type: 'number', unit: '°C', step: 0.1, default: null,
       help: `Override hysteresis for zone ${n}. Leave empty to use global.` },
-    { group: 'Zones', key: `zone_${n}_schedule`,   label: `Zone ${n} Schedule (JSON)`, type: 'text', default: '',
+    { group: `zone_${n}`, key: `zone_${n}_schedule`,   label: `Zone ${n} Schedule (JSON)`, type: 'text', default: '',
       help: `Time-based setpoint schedule for zone ${n}. JSON array, e.g. [{"days":"weekday","start":"06:00","end":"22:00","setpoint":21},{"days":"all","start":"22:00","end":"06:00","setpoint":18}]` },
   );
 }
@@ -306,10 +306,10 @@ const ZONED_THERMOSTAT_MODULE = {
       help: 'Global target temperature. Per-zone overrides take precedence.' },
     { group: 'Basic', key: 'hysteresis',    label: 'Hysteresis',  type: 'number', unit: '°C', step: 0.1, default: 0.5,
       help: 'Global dead band. Per-zone overrides take precedence.' },
-    { group: 'Timers', key: 'min_run_time', label: 'Min Run Time', type: 'number', unit: 'sec', step: 30, default: 120,
-      help: 'Minimum ON time per zone output/pump.' },
-    { group: 'Timers', key: 'min_off_time', label: 'Min OFF Time', type: 'number', unit: 'sec', step: 30, default: 120,
-      help: 'Minimum OFF time before a zone may start again.' },
+    { group: 'Timers', key: 'min_run_time', label: 'Min Run Time', type: 'number', unit: 'sec', step: 30, default: 120, advanced: false,
+      help: 'Minimum ON time per zone output/pump. Protects equipment from short cycling.' },
+    { group: 'Timers', key: 'min_off_time', label: 'Min OFF Time', type: 'number', unit: 'sec', step: 30, default: 120, advanced: false,
+      help: 'Minimum OFF time before a zone may start again. Protects equipment from short cycling.' },
     ...zoneSetpoints,
   ],
 };

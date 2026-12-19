@@ -11,6 +11,9 @@ both views by category so the page is no longer one long vertical list.
 - Active Modules:
   - grouped in collapsible `<details>` sections by module category with counts
   - searchable by instance name, module id/name or category
+  - module cards show the shared stale-sensor safe-state banner when the instance's live status
+    reports `sensor_stale` (same copy as the dashboard, rendered from the status request already
+    made by card enrichment)
   - empty state links straight to the Add tab
 - Add Module catalog:
   - desktop sticky left category rail with counts; mobile horizontal scroll chips
@@ -35,9 +38,11 @@ both views by category so the page is no longer one long vertical list.
 
 ## Files
 
-- `public/modules.html` — tabs, panels, category rail/grid layout CSS.
-- `public/modules.shared.js` — tab/category helpers and grouped catalog rendering.
-- `public/js/modules/wizard.js` — grouped Active rendering, search, URL/tab boot.
+- `public/modules.html` - tabs, panels, category rail/grid layout CSS.
+- `public/modules.shared.js` - tab/category helpers and grouped catalog rendering, plus
+  Basic/Advanced setpoint classification (`docs/modules/ui_advanced_settings.md`).
+- `public/js/modules/wizard.js` - grouped Active rendering, search, URL/tab boot, and the shared
+  Basic/Advanced setpoint panel renderer.
 
 ## Tests
 

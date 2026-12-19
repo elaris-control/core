@@ -164,6 +164,26 @@ Known from Pi sessions / deployment checks:
     paused Basic Thermostat and drove `relay_1` from ON to OFF (`[ENGINE] Basic Thermostat
     (basic_thermostat): Sensor stale fail-safe ... — safe state → ac_relay=OFF`). Added
     `tests/unit/engine.sensor-stale.test.js` (8 tests) and updated stale fake DB doubles.
+  - Module card stale banner (2026-12-19): engine exposes `sensor_stale` (device/key/state_key,
+    reason `age|invalid_value|missing`, last value, last update timestamp, age/limit, since,
+    safe outputs) on `/api/automation/status/:id` and broadcasts an `automation` WS event on
+    stale/safe-state transitions. A shared page wrapper injects the English banner into every
+    module card (`Safe state: sensor data is stale (ht_1, last update ...). Check the sensor or
+    its connection.` + `Outputs at rest: relay_1=OFF.` when applied) and removes it on recovery.
+    Verified in a headless Chrome session on `/page.html?module=basic_thermostat` (banner text
+    present, 0 JS exceptions) and API state cleared after restoring freshness.
+  - Modules page Advanced settings (2026-12-19, uncommitted): shared Basic / collapsible
+    `Advanced` layout for every module card; metadata-driven (`sp.advanced`, group `open`),
+    test mode always advanced and no longer dropped on grouped modules; zoned thermostat zone
+    setpoints and irrigation zone fields render again; open state persists per instance.
+    Spec: `docs/modules/ui_advanced_settings.md`; tests:
+    `tests/unit/ui.modules-advanced.test.js`.
+  - Review follow-up (2026-12-19, uncommitted): `min_run_time` / `min_off_time` stay visible in
+    Basic on all thermostat modules (equipment protection); the stale safe-state banner is
+    shared via `public/sensor_stale_banner.js`, also rendered on Modules page cards, and the
+    dashboard banner reads `sensor_stale` from the card's existing status fetch / WS events
+    instead of issuing a second request per render. `.gitattributes` normalizes repo text files
+    to LF.
   - DS18B20 fixed ROM addresses (2026-12-18): generator now emits `address:` instead of
     shuffle-prone `index:` when an entity supplies a 64-bit ROM address; the A16 device YAML
     was paired to the three probes' fixed ROM addresses via OTA job #102 (backup

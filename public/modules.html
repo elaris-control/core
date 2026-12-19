@@ -9,7 +9,7 @@
 <title>ELARIS — Modules</title>
 <link rel="icon" href="/favicon.ico">
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="/styles.css?v=22">
+  <link rel="stylesheet" href="/styles.css?v=25">
   <link rel="stylesheet" href="/mobile-nav.css">
 <style>
 .page{max-width:1200px;margin:0 auto;padding:24px 20px 80px}
@@ -81,6 +81,7 @@
 .inst-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-items:start}
 .inst-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;position:relative;overflow:hidden}
 .inst-card::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:var(--card-accent,var(--blue))}
+.inst-card .module-stale-banner{margin-bottom:10px}
 .inst-header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
 .inst-icon-name{display:flex;align-items:center;gap:10px}
 .inst-icon{font-size:22px}
@@ -136,6 +137,20 @@
 .sp-group[open] summary::before { transform: rotate(90deg); }
 .sp-group summary:hover { color: var(--text); }
 .sp-group:first-child summary { border-top: none; }
+
+/* Shared Basic / Advanced setpoint layout */
+.sp-basic-group-title, .sp-adv-group-title { font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 8px 0 2px; }
+.sp-basic-group:first-child .sp-basic-group-title { margin-top: 0; }
+.sp-advanced { margin-top: 8px; border-top: 1px solid var(--line); }
+.sp-advanced > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 9px 4px 4px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); user-select: none; }
+.sp-advanced > summary::-webkit-details-marker { display: none; }
+.sp-advanced > summary:hover { color: var(--text); }
+.sp-adv-caret { display: inline-block; font-size: 9px; transition: transform .15s; color: var(--muted); }
+.sp-advanced[open] .sp-adv-caret { transform: rotate(90deg); }
+.sp-adv-count { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--line); font-size: 10px; letter-spacing: 0; color: var(--muted2); }
+.sp-adv-body { padding: 2px 0 4px; }
+.sp-adv-group + .sp-adv-group { margin-top: 7px; padding-top: 5px; border-top: 1px dashed var(--line); }
+.sp-adv-group-title { margin-top: 0; }
 
 /* Log */
 .log-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid var(--line);font-size:10px}
@@ -352,7 +367,8 @@ option{background:#0d1221;color:var(--text)}
 
 <script src="/site-context.js?v=1"></script>
 <script src="/role-ui.js?v=2"></script>
-<script src="/modules.shared.js?v=3"></script>
+<script src="/sensor_stale_banner.js?v=1"></script>
+<script src="/modules.shared.js?v=4"></script>
 <script src="/js/modules/registry.js?v=1"></script>
 <script src="/js/modules/commissioning.js?v=2"></script>
 <script src="/js/modules/mod_thermostat.js?v=2"></script>
@@ -368,7 +384,7 @@ option{background:#0d1221;color:var(--text)}
 <script src="/js/modules/mod_water_manager.js?v=1"></script>
 <script src="/js/modules/mod_load_shifter.js?v=1"></script>
 <script src="/js/modules/mod_maintenance.js?v=1"></script>
-<script src="/js/modules/mod_smart_lighting.js?v=1"></script>
+<script src="/js/modules/mod_smart_lighting.js?v=2"></script>
 <script src="/js/modules/mod_custom.js?v=1"></script>
 <script src="/js/modules/mod_basic_light.js?v=1"></script>
 <script src="/js/modules/mod_motion_light.js?v=1"></script>
@@ -382,7 +398,7 @@ option{background:#0d1221;color:var(--text)}
 <script src="/js/modules/mod_dimming_lighting.js?v=1"></script>
 <script src="/js/modules/rules.js?v=1"></script>
 <script src="/js/modules/scenarios.js?v=1"></script>
-<script src="/js/modules/wizard.js?v=4"></script>
+<script src="/js/modules/wizard.js?v=6"></script>
 <script>
 // Override window.toast to use the toastWrap system on this page
 window.toast = function(msg, okOrMs) {
