@@ -278,6 +278,10 @@ body {
 .valuePill { font-weight: 800; font-size: 13px; font-family: 'Geist Mono', monospace; color: var(--text); padding: 5px 12px; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .valuePill.stale { color: #f59e0b; border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.10); }
 .sum-status.stale { color: #f59e0b; }
+.module-stale-banner { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(245,158,11,.45); background: rgba(245,158,11,.09); color: #fcd34d; font-size: 12px; line-height: 1.45; }
+.module-stale-banner .msb-icon { font-size: 15px; line-height: 1.2; flex-shrink: 0; }
+.module-stale-banner strong { color: #fbbf24; }
+.module-stale-banner .msb-rest { display: block; margin-top: 4px; color: var(--muted2); font-size: 11px; }
 
 /* RELAY TOGGLE */
 .tgl {

@@ -325,6 +325,13 @@
       + '</svg>';
   }
 
+  function staleBanner(stale){
+    if (window.ElarisStaleBanner && typeof window.ElarisStaleBanner.html === 'function') {
+      return window.ElarisStaleBanner.html(stale);
+    }
+    return '';
+  }
+
   function energyFlow(opts){
     opts = opts || {};
     function power(v) {
@@ -397,6 +404,7 @@
     dialRing: dialRing,
     sparkline: sparkline,
     energyFlow: energyFlow,
+    staleBanner: staleBanner,
   };
 
 })();

@@ -107,7 +107,19 @@ describe('AutomationEngine sensor freshness fail-safe', () => {
       body: expect.stringContaining('limit 120s'),
     }));
     expect(broadcasts.some((ev) => ev.type === 'sensor_stale' && ev.stale === true)).toBe(true);
+    expect(broadcasts.some((ev) => ev.type === 'automation' && ev.instance === instance.id && ev.sensor_stale && ev.sensor_stale.key === 'temp_room')).toBe(true);
     expect(engine.getStaleSensors()).toHaveLength(1);
+    const status = engine.getLiveStatus(instance.id);
+    expect(status.sensor_stale).toMatchObject({
+      device_id: 'a16',
+      key: 'temp_room',
+      state_key: 'tele.temp_room',
+      reason: 'age',
+      last_value: '19',
+      limit_ms: 120000,
+    });
+    expect(status.sensor_stale.last_update_ts).toBeGreaterThan(0);
+    expect(status.sensor_stale.last_update).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
     // ctx.value / ctx.state also return null for stale periodic sensors.
     const ctx = engine.makeCtx(instance);
@@ -131,7 +143,9 @@ describe('AutomationEngine sensor freshness fail-safe', () => {
     expect(calls[0].temp).toBe(20);
     expect(sent).toHaveLength(1);
     expect(engine.getStaleSensors()).toHaveLength(0);
+    expect(engine.getLiveStatus(instance.id).sensor_stale).toBeNull();
     expect(broadcasts.some((ev) => ev.type === 'sensor_stale' && ev.stale === false)).toBe(true);
+    expect(broadcasts.some((ev) => ev.type === 'automation' && ev.instance === instance.id && ev.sensor_stale === null)).toBe(true);
 
     setSensorState(db, '20', Date.now() - 121 * 1000);
     engine.evaluate(instance);
@@ -158,6 +172,8 @@ describe('AutomationEngine sensor freshness fail-safe', () => {
     expect(notify.mock.calls[0][0].body).toContain('Safe state: relay_1=OFF');
     const log = db.prepare(`SELECT action, reason FROM automation_log ORDER BY id DESC LIMIT 1`).get();
     expect(log.action).toBe('SENSOR_STALE_SAFE_OFF');
+    const status = engine.getLiveStatus(instance.id);
+    expect(status.sensor_stale.safe_outputs).toEqual(['relay_1=OFF']);
   });
 
   it('does not override a manually forced output when applying stale safe state', () => {
@@ -177,6 +193,9 @@ describe('AutomationEngine sensor freshness fail-safe', () => {
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify.mock.calls[0][0].body).toContain('invalid reading "nan"');
     expect(broadcasts.some((ev) => ev.type === 'sensor_stale' && ev.stale === true)).toBe(true);
+    const staleStatus = engine.getLiveStatus(instance.id).sensor_stale;
+    expect(staleStatus).toMatchObject({ key: 'temp_room', reason: 'invalid_value', last_value: 'nan' });
+    expect(staleStatus.last_update_ts).toBeGreaterThan(0);
     const ctx = engine.makeCtx(instance);
     expect(ctx.value('temp_room')).toBeNull();
     expect(ctx.state('temp_room')).toBeNull();

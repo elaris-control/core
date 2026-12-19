@@ -21,6 +21,7 @@ class AutomationEngine {
     const staleMs = Number(sensorStaleMs);
     this.sensorStaleMs = Number.isFinite(staleMs) && staleMs > 0 ? staleMs : DEFAULT_SENSOR_STALE_MS;
     this._staleSensors = new Map(); // "device|group|key" → stale episode record (for single notification)
+    this._instanceSensorStale = new Map(); // instance_id → primary stale sensor info for module card UI
 
     // Ensure automation_log table exists
     db.exec(`
@@ -376,7 +377,10 @@ class AutomationEngine {
     if (existing) {
       existing.last_checked_at = now;
       if (ageMs != null) existing.age_ms = ageMs;
-      return;
+      if (Array.isArray(safeApplied) && safeApplied.length) {
+        existing.safe_outputs = Array.from(new Set([...(existing.safe_outputs || []), ...safeApplied]));
+      }
+      return existing;
     }
     const stateKey = this._sensorStateKey(io);
     const record = {
@@ -436,6 +440,72 @@ class AutomationEngine {
       });
     } catch (_) {}
     console.warn(`[ENGINE] ${title} — ${body}`);
+    return record;
+  }
+
+  _setInstanceSensorStale(instance, io, info, safeApplied, record) {
+    if (!instance || !io) return;
+    const stateKey = this._sensorStateKey(io);
+    const now = Date.now();
+    const prev = this._instanceSensorStale.get(instance.id);
+    const reason = info?.reason || (info?.missing ? 'missing' : 'age');
+    const ts = info && Number.isFinite(Number(info.ts)) && Number(info.ts) > 0 ? Number(info.ts) : null;
+    const safeOutputs = Array.from(new Set([
+      ...((prev && prev.state_key === stateKey && Array.isArray(prev.safe_outputs)) ? prev.safe_outputs : []),
+      ...(Array.isArray(safeApplied) ? safeApplied : []),
+      ...((record && Array.isArray(record.safe_outputs)) ? record.safe_outputs : []),
+    ]));
+    const entry = {
+      device_id: io.device_id || null,
+      key: io.key || null,
+      state_key: stateKey,
+      reason,
+      last_value: info && info.row ? info.row.value : null,
+      last_update_ts: ts,
+      last_update: ts ? new Date(ts).toISOString() : null,
+      age_ms: info && Number.isFinite(Number(info.age_ms)) ? Number(info.age_ms) : null,
+      limit_ms: this.sensorStaleMs,
+      since: prev && prev.state_key === stateKey && prev.since ? prev.since : now,
+      safe_outputs: safeOutputs,
+    };
+    this._instanceSensorStale.set(instance.id, entry);
+    const sigOf = (x) => JSON.stringify({
+      device_id: x.device_id, key: x.key, state_key: x.state_key, reason: x.reason,
+      last_value: x.last_value, last_update_ts: x.last_update_ts, safe_outputs: x.safe_outputs,
+    });
+    if (!prev || sigOf(prev) !== sigOf(entry)) {
+      try {
+        this.broadcast && this.broadcast({
+          type: 'automation',
+          module: instance.module_id,
+          instance: instance.id,
+          site_id: instance.site_id ?? null,
+          siteId: instance.site_id ?? null,
+          sensor_stale: entry,
+          ts: now,
+        });
+      } catch (_) {}
+    }
+  }
+
+  _clearInstanceSensorStale(instance) {
+    if (!instance) return;
+    if (!this._instanceSensorStale.delete(instance.id)) return;
+    try {
+      this.broadcast && this.broadcast({
+        type: 'automation',
+        module: instance.module_id,
+        instance: instance.id,
+        site_id: instance.site_id ?? null,
+        siteId: instance.site_id ?? null,
+        sensor_stale: null,
+        ts: Date.now(),
+      });
+    } catch (_) {}
+  }
+
+  getInstanceSensorStale(instance_id) {
+    return this._instanceSensorStale.get(Number(instance_id)) || null;
   }
 
   _markSensorFresh(io) {
@@ -951,11 +1021,13 @@ class AutomationEngine {
         const info = this._sensorStateInfo(io, sensorNow);
         if (info.stale) {
           const safeApplied = this._applySensorSafeState(instance, ctx.mappings, io, info);
-          this._notifySensorStale(io, info, safeApplied);
+          const record = this._notifySensorStale(io, info, safeApplied);
+          this._setInstanceSensorStale(instance, io, info, safeApplied, record);
           return;
         }
         this._markSensorFresh(io);
       }
+      this._clearInstanceSensorStale(instance);
 
       // Skip evaluation if any mapped relay/DO output has unknown state
       // (common after MQTT reconnect / ESP reboot — prevents false flip-flop)
@@ -1231,8 +1303,9 @@ class AutomationEngine {
     }
 
     const state = this.runtimeState.get(instance_id) || null;
+    const sensorStale = this._instanceSensorStale.get(Number(instance_id)) || null;
     const dryRunSummary = this.getDryRunLogSummary(instance_id, 20);
-    return { found: true, paused, values, settings, lastLog, state, module_id: inst.module_id, test_mode: this.isInstanceDryRun(instance_id), test_log_count: dryRunSummary.count, test_log_recent: dryRunSummary.recent };
+    return { found: true, paused, values, settings, lastLog, state, sensor_stale: sensorStale, module_id: inst.module_id, test_mode: this.isInstanceDryRun(instance_id), test_log_count: dryRunSummary.count, test_log_recent: dryRunSummary.recent };
   }
 
   // ── Periodic tick (every 30s) — ensures schedule/sunset triggers fire ─
